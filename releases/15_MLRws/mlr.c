@@ -3001,7 +3001,9 @@ enum {
 		MLR_SCENE_CVT_BYTES +
 		MLR_SCENE_CRC_BYTES,
 	MLR_SCENE_STAGING_BYTES =
-		((MLR_SCENE_MAX_SERIALIZED_BYTES + MLR_PAGE_SIZE - 1) / MLR_PAGE_SIZE) * MLR_PAGE_SIZE
+		((((MLR_SCENE_MAX_SERIALIZED_BYTES + MLR_PAGE_SIZE - 1) / MLR_PAGE_SIZE) * MLR_PAGE_SIZE) < MLR_SECTOR_SIZE)
+		? MLR_SECTOR_SIZE
+		: (((MLR_SCENE_MAX_SERIALIZED_BYTES + MLR_PAGE_SIZE - 1) / MLR_PAGE_SIZE) * MLR_PAGE_SIZE)
 };
 
 _Static_assert((MLR_SECTOR_SIZE % MLR_PAGE_SIZE) == 0,
@@ -3191,12 +3193,13 @@ void MLR_COLD_FUNC mlr_scene_load(void)
 		}
 	}
 
-	/* pattern metadata */
-	uint16_t pat_counts[MLR_NUM_PATTERNS];
+	/* pattern metadata.  The on-flash scene is variable-length: keep the
+	 * raw count for advancing past the old event array, but only load up to
+	 * the current capacity.  This keeps scenes saved by firmware with a
+	 * larger event limit laying out correctly. */
+	uint16_t pat_counts_raw[MLR_NUM_PATTERNS];
 	for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
-		memcpy(&pat_counts[p], flash + pos, 2); pos += 2;
-		if (pat_counts[p] > MLR_PATTERN_MAX_EVENTS)
-			pat_counts[p] = MLR_PATTERN_MAX_EVENTS;
+		memcpy(&pat_counts_raw[p], flash + pos, 2); pos += 2;
 	}
 	uint32_t pat_loop_lens[MLR_NUM_PATTERNS];
 	for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
@@ -3205,23 +3208,23 @@ void MLR_COLD_FUNC mlr_scene_load(void)
 
 	/* pattern events */
 	for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
-		mlr_patterns[p].count = pat_counts[p];
+		uint16_t raw = pat_counts_raw[p];
+		uint16_t use = (raw > MLR_PATTERN_MAX_EVENTS) ? MLR_PATTERN_MAX_EVENTS : raw;
+		mlr_patterns[p].count = use;
 		mlr_patterns[p].loop_len_ms = pat_loop_lens[p];
 		mlr_patterns[p].play_idx = 0;
-		mlr_patterns[p].state = (pat_counts[p] > 0) ? MLR_PAT_STOPPED : MLR_PAT_IDLE;
-		uint32_t sz = pat_counts[p] * sizeof(mlr_event_t);
-		if (sz > 0) {
-			memcpy(mlr_patterns[p].events, flash + pos, sz);
-			pos += sz;
-		}
+		mlr_patterns[p].state = (use > 0) ? MLR_PAT_STOPPED : MLR_PAT_IDLE;
+		uint32_t raw_sz = (uint32_t)raw * sizeof(mlr_event_t);
+		uint32_t copy_sz = (uint32_t)use * sizeof(mlr_event_t);
+		if (copy_sz > 0)
+			memcpy(mlr_patterns[p].events, flash + pos, copy_sz);
+		pos += raw_sz;
 	}
 
 	/* recall metadata */
-	uint16_t rec_counts[MLR_NUM_RECALLS];
+	uint16_t rec_counts_raw[MLR_NUM_RECALLS];
 	for (int r = 0; r < MLR_NUM_RECALLS; r++) {
-		memcpy(&rec_counts[r], flash + pos, 2); pos += 2;
-		if (rec_counts[r] > MLR_PATTERN_MAX_EVENTS)
-			rec_counts[r] = MLR_PATTERN_MAX_EVENTS;
+		memcpy(&rec_counts_raw[r], flash + pos, 2); pos += 2;
 	}
 	uint8_t rec_has_data[MLR_NUM_RECALLS];
 	for (int r = 0; r < MLR_NUM_RECALLS; r++) {
@@ -3230,14 +3233,16 @@ void MLR_COLD_FUNC mlr_scene_load(void)
 
 	/* recall events */
 	for (int r = 0; r < MLR_NUM_RECALLS; r++) {
-		mlr_recalls[r].count = rec_counts[r];
+		uint16_t raw = rec_counts_raw[r];
+		uint16_t use = (raw > MLR_PATTERN_MAX_EVENTS) ? MLR_PATTERN_MAX_EVENTS : raw;
+		mlr_recalls[r].count = use;
 		mlr_recalls[r].has_data = rec_has_data[r] != 0;
 		mlr_recalls[r].recording = false;
-		uint32_t sz = rec_counts[r] * sizeof(mlr_event_t);
-		if (sz > 0) {
-			memcpy(mlr_recalls[r].events, flash + pos, sz);
-			pos += sz;
-		}
+		uint32_t raw_sz = (uint32_t)raw * sizeof(mlr_event_t);
+		uint32_t copy_sz = (uint32_t)use * sizeof(mlr_event_t);
+		if (copy_sz > 0)
+			memcpy(mlr_recalls[r].events, flash + pos, copy_sz);
+		pos += raw_sz;
 	}
 
 	/* track groups (appended in v1). Older scenes have no bytes here; we

@@ -44,6 +44,22 @@ Both pulse-in jacks act as transport-style triggers in grid mode:
 
 Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described in [Hardware in / out](#hardware-in-and-out) above.
 
+## Launchpad Mini MK3
+
+A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works natively: MLRws detects it, switches it to Programmer mode, and uses the compact **8x8** layout. You do not need a monome grid, norns, or gridproxy.
+
+The 8x8 pads are laid out like an 8x8 grid:
+
+- **Top pad row**: REC, CUT, patterns 1-4, ALT/delete.
+- **Middle six rows**: tracks 1-6, top to bottom.
+- **Bottom pad row**: master volume.
+
+The Launchpad's **top row of round buttons** mirrors the top pad row, and its **right-hand column** mirrors the volume row (top button = full volume). The LEDs are a white brightness ramp, so the same brightness cues as a monome grid apply.
+
+The 8x8 layout has the same CUT/REC/pattern workflow as an 8x8 grid, but the 16-wide-only extras are not available: recalls, pan mode, per-track input selection, the hold-reverse filter keys, and the tall-grid lower keyboard. Pan and filter can still be set in the [sample manager](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/sample-manager.md); recording uses the auto-selected input.
+
+USB hubs are not supported on the front port in this version. Plug the Launchpad or grid straight in, and power-cycle (or press Reset on the Computer) after changing what is connected.
+
 ## Track layout
 
 Central to the grid layout on both pages is that the middle six rows of the grid are organized into horizontal tracks, one row per track for tracks 1–6 (top to bottom). The top row is reserved for navigation/patterns/recalls and the bottom row is the master-volume gradient bar.
