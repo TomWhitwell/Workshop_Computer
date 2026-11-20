@@ -30,7 +30,7 @@
  */
 
 #include "ComputerCard.h"
-#include "MonomeGrid.h"
+#include "Grid.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include "hardware/vreg.h"
@@ -261,14 +261,14 @@ public:
 		switch (mode_) {
 		case Mode::HostMLR:
 			mlr_pan_enabled = true;  /* grid modes: outputs follow per-track pan */
-			monome_ws_init(MONOME_WS_TRANSPORT_HOST, 0);
+			grid.init_host();
 			break;
 		case Mode::DeviceMLR:
 			mlr_pan_enabled = true;
-			monome_ws_init(MONOME_WS_TRANSPORT_DEVICE, 0);
-			monome_ws_connect(0);  /* CDC already connected during detection */
+			grid.init_device();
+			grid.connect_device(0);  /* CDC already connected during detection */
 			if (detect_result.has_pending_byte) {
-				monome_ws_rx_feed(&detect_result.first_byte, 1);
+				grid.feed_device(&detect_result.first_byte, 1);
 			}
 			break;
 		case Mode::DeviceGridless:
@@ -398,7 +398,7 @@ public:
 			board_init();
 			tusb_init();
 			while (true) {
-				monome_ws_task();
+				s_card_->grid.task();
 				mlr_io_task();
 				service_panel_vu_leds_core1();
 				service_grid_redraw_core1();
@@ -414,10 +414,10 @@ public:
 					if (sample_mgr_wake_byte(peek)) {
 						run_sample_manager_until_disconnect(peek, false);
 					} else {
-						monome_ws_rx_feed(&peek, 1);
+						s_card_->grid.feed_device(&peek, 1);
 					}
 				}
-				monome_ws_task();
+				s_card_->grid.task();
 				mlr_io_task();
 				service_panel_vu_leds_core1();
 				service_grid_redraw_core1();
@@ -1093,7 +1093,9 @@ private:
 		return static_cast<Switch>((raw > 1000) + (raw > 3000));
 	}
 
-	MonomeGrid grid;
+	/* Static so the MLRCard stack frame stays small enough for the audio
+	 * ISR; the grid state belongs to the card for its whole life anyway. */
+	inline static Grid grid;
 	uint32_t   led_counter;
 	uint32_t   pat_counter;
 	uint32_t   pattern_clock_ms_ = 0;

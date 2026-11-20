@@ -61,6 +61,7 @@ pico_sdk_init()
 
 add_executable(${CARD_NAME}
 	${CMAKE_CURRENT_LIST_DIR}/main.cpp
+	${CMAKE_CURRENT_LIST_DIR}/LaunchpadGrid.cpp
 	${CMAKE_CURRENT_LIST_DIR}/monome_ws.c
 	${CMAKE_CURRENT_LIST_DIR}/mlr.c
 	${CMAKE_CURRENT_LIST_DIR}/device_mode.c
