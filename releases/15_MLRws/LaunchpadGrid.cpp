@@ -22,6 +22,41 @@ namespace {
 
 constexpr uint8_t kEventQueueMask = 31;
 
+/* 16 semantic colours, encoded in the high nibble of frame_ with the
+ * brightness in the low nibble. Values are 0..127, as required by the
+ * Launchpad's RGB SysEx message. */
+constexpr uint8_t kPalette[16][3] = {
+	{ 127, 127, 127 },  /* White */
+	{  45,  45,  52 },  /* Grey */
+	{  18,  28,  55 },  /* Inactive */
+	{ 127,  12,  10 },  /* Red */
+	{ 127,  55,   0 },  /* Orange */
+	{ 127, 100,   0 },  /* Amber */
+	{   0, 115,  35 },  /* Green */
+	{   0, 110,  85 },  /* Teal */
+	{   0,  95, 127 },  /* Cyan */
+	{  15,  40, 127 },  /* Blue */
+	{  55,  25, 127 },  /* Indigo */
+	{  90,  30, 127 },  /* Violet */
+	{ 127,  15,  85 },  /* Magenta */
+	{ 127,  55,  80 },  /* Pink */
+	{  85, 127,  10 },  /* Lime */
+	{ 127, 127, 127 },  /* Spare */
+};
+
+inline uint8_t encode_led(GridColor color, uint8_t level)
+{
+	return (uint8_t)(((uint8_t)color << 4) | (level & 0x0F));
+}
+
+inline uint8_t color_rgb(GridColor color, uint8_t channel, uint8_t level)
+{
+	uint8_t c = (uint8_t)color;
+	if (c >= 16) c = 0;
+	if (level == 0) return 0;
+	return (uint8_t)(((uint16_t)kPalette[c][channel] * (uint16_t)level) / 15u);
+}
+
 /* Novation USB vendor ID.  Accept every Novation MIDI device for now: the
  * Mini MK3 has several product-ID variants, and the Programmer-mode header
  * is harmless to the other Launchpads. */
@@ -29,11 +64,6 @@ bool is_novation_midi(uint16_t vid, uint16_t pid)
 {
 	(void)pid;
 	return vid == 0x1235;
-}
-
-inline uint8_t level_to_rgb(uint8_t level)
-{
-	return (uint8_t)(((uint16_t)level * 127u + 7u) / 15u);
 }
 
 } // namespace
@@ -286,12 +316,14 @@ bool LaunchpadGrid::send_frame_chunk()
 	buf[n++] = 0x03;
 
 	for (uint8_t i = 0; i < count; i++) {
-		uint8_t v = level_to_rgb(levels[i]);
+		uint8_t value = levels[i];
+		GridColor color = (GridColor)(value >> 4);
+		uint8_t lvl = (uint8_t)(value & 0x0F);
 		buf[n++] = 0x03;       /* static RGB */
 		buf[n++] = ids[i];
-		buf[n++] = v;
-		buf[n++] = v;
-		buf[n++] = v;
+		buf[n++] = color_rgb(color, 0, lvl);
+		buf[n++] = color_rgb(color, 1, lvl);
+		buf[n++] = color_rgb(color, 2, lvl);
 	}
 	buf[n++] = 0xF7;
 
@@ -387,7 +419,7 @@ void LaunchpadGrid::led(uint8_t x, uint8_t y, uint8_t level)
 void LaunchpadGrid::ledToggle(uint8_t x, uint8_t y)
 {
 	if (x >= COLS || y >= ROWS) return;
-	led(x, y, frame_[y * COLS + x] ? 0 : 15);
+	led(x, y, (frame_[y * COLS + x] & 0x0F) ? 0 : 15);
 }
 
 void LaunchpadGrid::all(uint8_t level)
@@ -443,7 +475,7 @@ void LaunchpadGrid::showHeld(uint8_t level)
 uint8_t LaunchpadGrid::ledGet(uint8_t x, uint8_t y) const
 {
 	if (x >= COLS || y >= ROWS) return 0;
-	return frame_[y * COLS + x];
+	return (uint8_t)(frame_[y * COLS + x] & 0x0F);
 }
 
 void LaunchpadGrid::frameLed(int x, int y, uint8_t level)
@@ -455,7 +487,19 @@ void LaunchpadGrid::frameLedUnchecked(int x, int y, uint8_t level)
 {
 	if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
 	if (level > 15) level = 15;
-	frame_[y * COLS + x] = level;
+	frame_[y * COLS + x] = (uint8_t)(level & 0x0F);
+}
+
+void LaunchpadGrid::frameLedColor(int x, int y, GridColor color, uint8_t level)
+{
+	frameLedColorUnchecked(x, y, color, level);
+}
+
+void LaunchpadGrid::frameLedColorUnchecked(int x, int y, GridColor color, uint8_t level)
+{
+	if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
+	if (level > 15) level = 15;
+	frame_[y * COLS + x] = encode_led(color, level);
 }
 
 /* ------------------------------------------------------------------ */

@@ -18,6 +18,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "GridColor.h"
+
 class LaunchpadGrid
 {
 public:
@@ -70,6 +72,8 @@ public:
 	void frameClear() { memset(frame_, 0, sizeof(frame_)); }
 	void frameLed(int x, int y, uint8_t level);
 	void frameLedUnchecked(int x, int y, uint8_t level);
+	void frameLedColor(int x, int y, GridColor color, uint8_t level);
+	void frameLedColorUnchecked(int x, int y, GridColor color, uint8_t level);
 	void submitFrame() { frame_dirty_ = true; }
 	uint8_t *ledBuffer() { return frame_; }
 	void markDirty() { frame_dirty_ = true; }
@@ -100,7 +104,7 @@ private:
 	uint16_t held_row_mask_[ROWS] = {};
 	uint16_t held_col_mask_[COLS] = {};
 
-	uint8_t frame_[COLS * ROWS] = {};
+	uint8_t frame_[COLS * ROWS] = {};  /* high nibble GridColor, low nibble level */
 	uint8_t sent_[100];             /* indexed by Launchpad LED id; 0xFF = unknown */
 	bool frame_dirty_ = false;
 

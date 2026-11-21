@@ -12,6 +12,7 @@
 
 #include "MonomeGrid.h"
 #include "LaunchpadGrid.h"
+#include "GridColor.h"
 
 class Grid
 {
@@ -219,6 +220,19 @@ public:
 	void frameLedUnchecked(int x, int y, uint8_t level)
 	{
 		if (active() == Active::Launchpad) lp_.frameLedUnchecked(x, y, level);
+		else mono_.frameLedUnchecked(x, y, level);
+	}
+
+	/** Semantic colour. Monochrome grids keep the brightness only. */
+	void frameLedColorUnchecked(int x, int y, GridColor color, uint8_t level)
+	{
+		if (active() == Active::Launchpad) lp_.frameLedColorUnchecked(x, y, color, level);
+		else mono_.frameLedUnchecked(x, y, level);
+	}
+
+	void frameLedColor(int x, int y, GridColor color, uint8_t level)
+	{
+		if (active() == Active::Launchpad) lp_.frameLedColor(x, y, color, level);
 		else mono_.frameLedUnchecked(x, y, level);
 	}
 

@@ -44,21 +44,83 @@ Both pulse-in jacks act as transport-style triggers in grid mode:
 
 Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described in [Hardware in / out](#hardware-in-and-out) above.
 
-## Launchpad Mini MK3
+## 8x8 grids and Launchpad Mini MK3
 
-A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works natively: MLRws detects it, switches it to Programmer mode, and uses the compact **8x8** layout. You do not need a monome grid, norns, or gridproxy.
+An 8x8 grid — including a **Novation Launchpad Mini MK3** plugged directly into the front USB-C port — uses its own intentional layout rather than a compressed 16-wide page. The Launchpad is switched to Programmer mode automatically; no norns or gridproxy is needed. Its top row of round buttons mirrors the top row of the 8x8, and its right-hand column mirrors the master-volume row.
 
-The 8x8 pads are laid out like an 8x8 grid:
+The Launchpad uses colour to group controls by task. An 8x8 monome shows the same layout in brightness only.
 
-- **Top pad row**: REC, CUT, patterns 1-4, ALT/delete.
-- **Middle six rows**: tracks 1-6, top to bottom.
-- **Bottom pad row**: master volume.
+| Colour | Meaning |
+|---|---|
+| White | selection, COPY, active recall, neutral actions |
+| Blue-grey | inactive navigation and empty slots |
+| Blue | TRACK page, reverse, track 1 |
+| Green | CUT page, playback, track 3 |
+| Violet | SCENES page, patterns (stopped/idle) |
+| Red | recording, ALT/delete |
+| Orange | armed capture, track groups, track 5 |
+| Amber | track level, volume, track 4 |
+| Cyan | speed, track 2 |
+| Teal | pan |
+| Indigo | filter |
+| Magenta | gate, track 6 |
+| Pink | recalls, input selection |
 
-The Launchpad's **top row of round buttons** mirrors the top pad row, and its **right-hand column** mirrors the volume row (top button = full volume). The LEDs are a white brightness ramp, so the same brightness cues as a monome grid apply.
+Every track has its own colour, used on the CUT playheads/loops and the TRACK page's track-select row: track 1 blue, 2 cyan, 3 green, 4 amber, 5 orange, 6 magenta. Patterns and recalls switch to red/orange/green while recording, armed, or playing.
 
-The 8x8 layout has the same CUT/REC/pattern workflow as an 8x8 grid, but the 16-wide-only extras are not available: recalls, pan mode, per-track input selection, the hold-reverse filter keys, and the tall-grid lower keyboard. Pan and filter can still be set in the [sample manager](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/sample-manager.md); recording uses the auto-selected input.
+The top row is shared by every page:
 
-USB hubs are not supported on the front port in this version. Plug the Launchpad or grid straight in, and power-cycle (or press Reset on the Computer) after changing what is connected.
+```text
+TRACK   CUT   SCENES   P1   P2   P3   P4   ALT
+```
+
+The bottom row is master volume on CUT and SCENES, exactly as on a wider grid. On TRACK it becomes the selected track's scrub strip; master volume remains available from the Main knob and on the other two pages.
+
+### CUT page
+
+The six track rows are the same full-width scrub bars used on wider grids. Each row has eight cutting positions instead of sixteen. Tap to cut, hold two or more keys to make a loop, and use ALT with a cut key to stop the track or clear its loop. Empty track rows remain CV/pulse keyboards.
+
+Touching a track row also selects that track for the TRACK page.
+
+### TRACK page
+
+TRACK edits one selected track at a time, so every parameter fits and remains readable:
+
+```text
+Row 1   track 1   track 2   track 3   track 4   track 5   track 6
+Row 2   ARM       IN 1      IN 2      COPY
+Row 3   +3 dB     unity     -6 dB     -12 dB    mute
+Row 4   1/4x      1/2x      2/3x      1x        3/2x      2x        4x        REV
+Row 5   pan L ... centre ... pan R                                                FLIP
+Row 6   250 Hz    600 Hz    1.5 kHz   4 kHz     open      GATE      PLAY      GROUP
+Row 7   selected track's CUT strip
+```
+
+- **Select a track** on row 1. The selected track is brightest; populated and empty tracks have distinct dim levels. Touching a track on the CUT page selects it here too.
+- **Row 7** is the selected track's scrub strip, in that track's colour. Tap a column to cut there and start/resume the track. Hold two or more keys to set a loop. ALT + a key stops the track or clears its loop. The loop region is dim in the track colour; the playhead is bright while sounding and dim while stopped. While playing, a short fading trail behind the playhead shows the direction: left for forward, right for reverse. Gate-paused tracks show a dim playhead. On Launchpad, the right-hand column is a vertical mirror of this strip on the TRACK page.
+- **ARM / IN 1 / IN 2** arm the selected track for recording and choose its input. Quick recording, switch-started recording, Pulse In 2 gated recording, and ALT + ARM to delete the track's audio all work as documented above.
+- **COPY**: hold COPY, tap a populated source track on row 1, tap one or more empty destination tracks, then release COPY.
+- **Level** uses the same five slots as the wide mixer.
+- **Speed** now exposes all seven settings: 1/4x, 1/2x, 2/3x, 1x, 3/2x, 2x and 4x.
+- **Pan** has seven immediate positions: hard left, two steps left, one step left, centre, one step right, two steps right, hard right. FLIP swaps sides without changing the distance from centre. Scenes and CV can still contain the wider grid's intermediate pan positions; they play normally and show on the nearest compact position.
+- **Filter** offers the same five cutoff settings. It is ignored while CV In 2 drives that track's cutoff, matching the wide page.
+- **GATE** toggles gated playback for the selected track. **PLAY** starts or stops it. Pressing PLAY while GATE is on turns gate mode off and stops the track.
+- **GROUP**: hold GROUP, tap two or more populated tracks on row 1, then release GROUP to link them. ALT + a member track dissolves the group.
+
+### SCENES page
+
+```text
+Row 1   P1   P2   P3   P4   R1   R2   R3   R4
+Row 2   (reserved for the dedicated compact CV keyboard)
+...
+Row 7   master volume
+```
+
+Patterns 1–4 and recalls 1–4 sit together on row 1. Empty recalls arm capture; pressing the same recall again finishes and saves it. Recalls execute, undo, and clear with ALT exactly like the recall keys on a 16-wide grid. The dedicated compact CV keyboard is planned for a later pass; empty track rows on CUT already provide CV/pulse playing in the meantime.
+
+USB hubs are not supported on the front port. Plug the Launchpad or grid straight in, and power-cycle (or press Reset on the Computer) after changing what is connected.
+
+The rest of this page describes the 16-wide grid layout. Everything above still applies to 8x8 grids where the two layouts overlap.
 
 ## Track layout
 
