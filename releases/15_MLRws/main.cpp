@@ -673,6 +673,11 @@ public:
 			if (copy_flash_samples_remaining_ == 0)
 				copy_flash_mask_ = 0;
 		}
+		if (!mlr_flushing && compact_mod_flash_samples_remaining_ > 0) {
+			compact_mod_flash_samples_remaining_--;
+			if (compact_mod_flash_samples_remaining_ == 0)
+				compact_mod_flash_mask_ = 0;
+		}
 		if (delete_reset_flash_samples_remaining_ > 0)
 			delete_reset_flash_samples_remaining_--;
 		PERF_UI_SECTION_END(1);
@@ -1015,6 +1020,8 @@ public:
 					grid_render_compact_copy_active_ = compact_copy_active_;
 					grid_render_compact_copy_source_ = compact_copy_source_;
 					grid_render_compact_copy_targets_ = compact_copy_targets_;
+					grid_render_compact_copy_invalid_ = compact_copy_invalid_;
+					grid_render_compact_clear_active_ = compact_clear_active_;
 					grid_render_compact_group_active_ = compact_group_active_;
 					grid_render_compact_group_mask_ = compact_group_mask_;
 					grid_redraw_page_ = play_page;
@@ -1093,12 +1100,19 @@ private:
 	bool       compact_copy_active_ = false;
 	int8_t     compact_copy_source_ = -1;
 	uint8_t    compact_copy_targets_ = 0;
+	uint8_t    compact_copy_invalid_ = 0;
+	bool       compact_clear_active_ = false;
 	bool       compact_group_active_ = false;
 	uint8_t    compact_group_mask_ = 0;
+	uint8_t    compact_mod_flash_mask_ = 0;
+	uint32_t   compact_mod_flash_samples_remaining_ = 0;
+	GridColor  copy_flash_color_ = GridColor::White;
 	volatile int8_t  grid_render_compact_track_ = 0;
 	volatile bool    grid_render_compact_copy_active_ = false;
 	volatile int8_t  grid_render_compact_copy_source_ = -1;
 	volatile uint8_t grid_render_compact_copy_targets_ = 0;
+	volatile uint8_t grid_render_compact_copy_invalid_ = 0;
+	volatile bool    grid_render_compact_clear_active_ = false;
 	volatile bool    grid_render_compact_group_active_ = false;
 	volatile uint8_t grid_render_compact_group_mask_ = 0;
 	uint8_t    pat_blink_ = 0;       /* pattern/recall LED blink counter */
@@ -3699,8 +3713,56 @@ private:
 		compact_copy_active_ = false;
 		compact_copy_source_ = -1;
 		compact_copy_targets_ = 0;
+		compact_copy_invalid_ = 0;
+		compact_clear_active_ = false;
 		compact_group_active_ = false;
 		compact_group_mask_ = 0;
+	}
+
+	void compact_flash_modifier(int col)
+	{
+		if (col < 0 || col > 4) return;
+		compact_mod_flash_mask_ |= (uint8_t)(1u << col);
+		compact_mod_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+	}
+
+	/* Drop a track from its choke group without disturbing the remaining
+	 * members. A group that falls below two members becomes solo tracks. */
+	void compact_remove_from_group(int track)
+	{
+		if (track < 0 || track >= MLR_NUM_TRACKS) return;
+		uint8_t mask = mlr_track_groups[track];
+		if (mask == (uint8_t)(1u << track)) return;
+
+		uint8_t remainder = (uint8_t)(mask & ~(1u << track));
+		bool keep = (__builtin_popcount(remainder) >= 2);
+		for (int u = 0; u < MLR_NUM_TRACKS; u++) {
+			if (!(remainder & (1u << u))) continue;
+			mlr_track_groups[u] = keep ? remainder : (uint8_t)(1u << u);
+		}
+		mlr_track_groups[track] = (uint8_t)(1u << track);
+		mlr_scene_save_start();
+	}
+
+	bool compact_delete_track(int track)
+	{
+		if (track < 0 || track >= MLR_NUM_TRACKS) return false;
+		if (mlr_rec_track >= 0) {
+			compact_flash_modifier(4);  /* CLEAR: stop recording first */
+			return false;
+		}
+		compact_remove_from_group(track);
+		mlr_clear_track(track);
+		if (rec_armed_track == track) {
+			rec_armed_track = -1;
+			if (resume_after_arm_track_ == track) resume_after_arm_track_ = -1;
+		}
+		note_settings_changed();
+		copy_flash_mask_ = (uint8_t)(1u << track);
+		copy_flash_color_ = GridColor::Red;
+		copy_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+		copy_flash_period_ = COPY_FLASH_PERIOD;
+		return true;
 	}
 
 	int compact_selected_track() const
@@ -3715,7 +3777,7 @@ private:
 	void compact_record_key(int track, int channel)
 	{
 		if (delete_action_held()) {
-			handle_rec_arm_col_press(track, 0);
+			compact_delete_track(track);
 			return;
 		}
 		if (channel >= 0) {
@@ -3732,18 +3794,36 @@ private:
 
 	void compact_commit_copy()
 	{
-		if (compact_copy_source_ >= 0 && compact_copy_targets_ != 0) {
-			uint8_t accepted = mlr_copy_track_mask(compact_copy_source_,
+		uint8_t invalid = compact_copy_invalid_;
+		uint8_t accepted = 0;
+
+		if (compact_copy_source_ < 0) {
+			compact_flash_modifier(3);
+		} else if (compact_copy_targets_ != 0) {
+			accepted = mlr_copy_track_mask(compact_copy_source_,
 				compact_copy_targets_);
 			if (accepted) {
 				copy_flash_mask_ = accepted;
+				copy_flash_color_ = GridColor::White;
 				copy_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
 				copy_flash_period_ = COPY_FLASH_PERIOD;
 			}
 		}
+
+		if (!accepted) {
+			copy_flash_mask_ = invalid;
+			copy_flash_color_ = GridColor::Red;
+			copy_flash_samples_remaining_ = invalid ? COPY_FLASH_SAMPLES : 0;
+			copy_flash_period_ = COPY_FLASH_PERIOD;
+			compact_flash_modifier(3);
+		} else if (invalid) {
+			compact_flash_modifier(3);
+		}
+
 		compact_copy_active_ = false;
 		compact_copy_source_ = -1;
 		compact_copy_targets_ = 0;
+		compact_copy_invalid_ = 0;
 	}
 
 	void compact_commit_group()
@@ -3860,7 +3940,7 @@ private:
 
 	/* TRACK page (compact PAGE_REC).
 	 *   row 1: select track 1-6
-	 *   row 2: ARM, IN1, IN2, COPY
+	 *   row 2: ARM, IN1, IN2, COPY, CLEAR
 	 *   row 3: level slots 0-4
 	 *   row 4: speed 1/4..4x, REV
 	 *   row 5: pan 0-6, FLIP
@@ -3882,8 +3962,10 @@ private:
 					rec_speed_accum = 0;
 					rec_gated = false;
 				}
-			} else if (y == 2 && x == 4 && compact_copy_active_) {
+			} else if (y == 2 && x == 3 && compact_copy_active_) {
 				compact_commit_copy();
+			} else if (y == 2 && x == 4) {
+				compact_clear_active_ = false;
 			} else if (y == 6 && x == 7 && compact_group_active_) {
 				compact_commit_group();
 			}
@@ -3908,10 +3990,30 @@ private:
 			}
 			if (compact_copy_active_) {
 				if (compact_copy_source_ < 0) {
-					if (mlr_tracks[x].has_content)
+					if (mlr_tracks[x].has_content) {
 						compact_copy_source_ = (int8_t)x;
-				} else if (x != compact_copy_source_ && !mlr_tracks[x].has_content) {
-					compact_copy_targets_ |= (uint8_t)(1u << x);
+						compact_copy_invalid_ &= (uint8_t)~(1u << x);
+					} else {
+						compact_copy_invalid_ |= (uint8_t)(1u << x);
+					}
+				} else if (x != compact_copy_source_) {
+					if (mlr_tracks[x].has_content) {
+						compact_copy_invalid_ |= (uint8_t)(1u << x);
+					} else {
+						compact_copy_invalid_ &= (uint8_t)~(1u << x);
+						compact_copy_targets_ |= (uint8_t)(1u << x);
+					}
+				}
+				return;
+			}
+			if (compact_clear_active_) {
+				if (mlr_tracks[x].has_content) {
+					compact_delete_track(x);
+				} else {
+					copy_flash_mask_ = (uint8_t)(1u << x);
+					copy_flash_color_ = GridColor::Red;
+					copy_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+					copy_flash_period_ = COPY_FLASH_PERIOD;
 				}
 				return;
 			}
@@ -3926,15 +4028,27 @@ private:
 		}
 
 		if (y == 2) {
-			if (x == 4) {
+			if (x == 3) {
 				compact_group_active_ = false;
 				compact_group_mask_ = 0;
+				compact_clear_active_ = false;
 				compact_copy_active_ = true;
 				compact_copy_source_ = -1;
 				compact_copy_targets_ = 0;
+				compact_copy_invalid_ = 0;
 				return;
 			}
-			if (compact_copy_active_) return;
+			if (x == 4) {
+				compact_group_active_ = false;
+				compact_group_mask_ = 0;
+				compact_copy_active_ = false;
+				compact_copy_source_ = -1;
+				compact_copy_targets_ = 0;
+				compact_copy_invalid_ = 0;
+				compact_clear_active_ = true;
+				return;
+			}
+			if (compact_copy_active_ || compact_clear_active_) return;
 			if (x == 0) {
 				compact_record_key(sel, -1);
 				return;
@@ -4243,20 +4357,51 @@ private:
 		int row = (int)phase;
 
 		if (row == 1) {
-			/* Track select. COPY/GROUP highlight their participants. */
+			/* Track select. COPY/CLEAR/GROUP highlight valid participants. */
 			for (int x = 0; x < MLR_NUM_TRACKS; x++) {
 				bool has = mlr_tracks[x].has_content;
 				GridColor color = track_ui_color(x);
-				uint8_t b = has ? 6 : 3;
-				if (x == sel) b = 15;
-				if (grid_render_compact_copy_active_) {
-					color = GridColor::White;
-					if (grid_render_compact_copy_source_ == x)
+				uint8_t b = has ? 6 : 2;
+				if (x == sel) {
+					if (has) {
 						b = 15;
-					else if (grid_render_compact_copy_targets_ & (1u << x))
+					} else {
+						color = GridColor::Grey;
+						b = (rec_blink & 4) ? 7 : 3;
+					}
+				}
+				if (grid_render_compact_copy_active_) {
+					if (grid_render_compact_copy_source_ < 0) {
+						if (has) {
+							color = GridColor::White;
+							b = 6;
+						} else if (grid_render_compact_copy_invalid_ & (1u << x)) {
+							color = GridColor::Red;
+							b = (rec_blink & 4) ? 12 : 2;
+						} else {
+							color = GridColor::Grey;
+							b = 2;
+						}
+					} else if (grid_render_compact_copy_source_ == x) {
+						color = GridColor::White;
+						b = 15;
+					} else if (grid_render_compact_copy_invalid_ & (1u << x)) {
+						color = GridColor::Red;
 						b = (rec_blink & 4) ? 12 : 2;
-					else
-						b = 3;
+					} else if (grid_render_compact_copy_targets_ & (1u << x)) {
+						color = GridColor::White;
+						b = (rec_blink & 4) ? 12 : 2;
+					} else if (mlr_tracks[x].has_content) {
+						color = GridColor::Red;
+						b = 4;
+					} else {
+						color = GridColor::Grey;
+						b = 2;
+					}
+				}
+				if (grid_render_compact_clear_active_) {
+					color = has ? GridColor::Red : GridColor::Grey;
+					b = has ? 6 : 2;
 				}
 				if (grid_render_compact_group_active_) {
 					color = GridColor::Orange;
@@ -4279,7 +4424,7 @@ private:
 				}
 				if ((copy_flash_mask_ & (1u << x)) && copy_flash_samples_remaining_ > 0) {
 					bool on = (copy_flash_samples_remaining_ / copy_flash_period_) & 1;
-					color = GridColor::White;
+					color = copy_flash_color_;
 					b = on ? 15 : 0;
 				}
 				grid.frameLedColorUnchecked(x, row, color, b);
@@ -4326,9 +4471,19 @@ private:
 					b = (rec_blink & 8) ? 12 : 3;
 				grid.frameLedColorUnchecked(1 + i, row, color, b);
 			}
-			grid.frameLedColorUnchecked(4, row,
+			grid.frameLedColorUnchecked(3, row,
 				grid_render_compact_copy_active_ ? GridColor::White : GridColor::Grey,
 				grid_render_compact_copy_active_ ? 12 : 3);
+			grid.frameLedColorUnchecked(4, row,
+				grid_render_compact_clear_active_ ? GridColor::Red : GridColor::Grey,
+				grid_render_compact_clear_active_ ? 12 : 3);
+			if (compact_mod_flash_samples_remaining_ > 0) {
+				uint8_t flash_b = ((compact_mod_flash_samples_remaining_ / COPY_FLASH_PERIOD) & 1) ? 15 : 0;
+				if (compact_mod_flash_mask_ & (1u << 3))
+					grid.frameLedColorUnchecked(3, row, GridColor::Red, flash_b);
+				if (compact_mod_flash_mask_ & (1u << 4))
+					grid.frameLedColorUnchecked(4, row, GridColor::Red, flash_b);
+			}
 			return;
 		}
 
