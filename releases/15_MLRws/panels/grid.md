@@ -87,8 +87,8 @@ Touching a track row also selects that track for the TRACK page.
 TRACK edits one selected track at a time, so every parameter fits and remains readable:
 
 ```text
-Row 1   track 1   track 2   track 3   track 4   track 5   track 6
-Row 2   ARM       IN 1      IN 2      COPY      CLEAR
+Row 1   track 1   track 2   track 3   track 4   track 5   track 6   COPY   CLEAR
+Row 2   ARM       IN 1      IN 2      input level meter (cols 3-7)
 Row 3   +3 dB   unity   unity   -6 dB   -6 dB   -12 dB  -12 dB  mute
 Row 4   1/4x      1/2x      2/3x      1x        3/2x      2x        4x        REV
 Row 5   pan L ... centre ... pan R                                                FLIP
@@ -96,9 +96,10 @@ Row 6   250 Hz    600 Hz    1.5 kHz   4 kHz     open      GATE      PLAY      GR
 Row 7   selected track's CUT strip
 ```
 
-- **Select a track** on row 1. A selected populated track is full colour; a selected empty track is pulsing grey. Unselected populated tracks are dim in their track colour, and unselected empty tracks are dark grey. Touching a track on the CUT page selects it here too.
+- **Select a track** on row 1, or use the COPY/CLEAR keys at the right of that row. A selected populated track is full colour; a selected empty track is pulsing grey. Unselected populated tracks are dim in their track colour, and unselected empty tracks are dark grey. Touching a track on the CUT page selects it here too.
 - **Row 7** is the selected track's scrub strip, in that track's colour. Tap a column to cut there and start/resume the track. Hold two or more keys to set a loop. ALT + a key stops the track or clears its loop. The loop region is dim in the track colour; the playhead is bright while sounding and dim while stopped. While playing, a short fading trail behind the playhead shows the direction: left for forward, right for reverse. Gate-paused tracks show a dim playhead. On Launchpad, the right-hand column is a vertical mirror of this strip on the TRACK page.
 - **ARM / IN 1 / IN 2** arm the selected track for recording and choose its input. Quick recording, switch-started recording, Pulse In 2 gated recording, and ALT + ARM to delete the track's audio all work as documented above.
+- The five keys to the right of IN 2 on row 2 are the **input level meter** for the selected track's record source: green for low levels, amber as it gets hot, red near clipping. While recording, that row switches to the red recording-progress bar.
 - **COPY**: hold COPY, tap a populated source track on row 1, tap one or more empty destination tracks, then release COPY. Populated tracks are white sources; after choosing one, empty destinations blink white and occupied destinations turn red. Releasing copies the valid destinations and flashes them white; an invalid gesture flashes COPY red.
 - **CLEAR**: hold CLEAR and tap any populated track on row 1 to delete its audio. Populated tracks turn red while CLEAR is held; empty tracks stay grey. The deleted track flashes red and then shows as a pulsing grey, empty track. Deleting a track also removes it from any choke group. Stop recording before clearing. ALT + ARM remains an alternative delete shortcut.
 - **ALT + a track key** dissolves a group; it does not delete audio.

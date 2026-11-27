@@ -996,6 +996,21 @@ public:
 				panel_vu_led_[4] = pulse1_led_latch_ ? 4095u : 0u;
 				pulse1_led_latch_ = false;
 				panel_vu_led_[5] = gate_high_ ? 4095u : 0u;
+
+				/* Compact TRACK input meter: selected track's record source. */
+				{
+					int meter_track = compact_selected_track();
+					bool use_in2 = (mlr_tracks[meter_track].recorded_channel & 0x01u) != 0;
+					int16_t raw_in = use_in2 ? (int16_t)AudioIn2() : (int16_t)AudioIn1();
+					int32_t mag = raw_in < 0 ? -raw_in : raw_in;
+					uint32_t v = (uint32_t)mag << 1;
+					if (v > 4095u) v = 4095u;
+					uint8_t lvl = (uint8_t)(v >> 8);
+					if (lvl > grid_render_input_level_)
+						grid_render_input_level_ = lvl;
+					else if (grid_render_input_level_ > 0)
+						grid_render_input_level_--;
+				}
 				__dmb();
 				panel_vu_led_pending_ = true;
 
@@ -1116,6 +1131,7 @@ private:
 	volatile bool    grid_render_compact_clear_active_ = false;
 	volatile bool    grid_render_compact_group_active_ = false;
 	volatile uint8_t grid_render_compact_group_mask_ = 0;
+	volatile uint8_t grid_render_input_level_ = 0;  /* 0..15 input meter */
 	uint8_t    pat_blink_ = 0;       /* pattern/recall LED blink counter */
 	volatile int8_t grid_redraw_phase_ = -1;  /* core 1 slices one grid redraw outside ProcessSample */
 	uint8_t    cv_pan_rr_ = 0;                   /* CV In 1: next target track to update */
@@ -3738,7 +3754,7 @@ private:
 
 	void compact_flash_modifier(int col)
 	{
-		if (col < 0 || col > 4) return;
+		if (col < 0 || col > 7) return;
 		compact_mod_flash_mask_ |= (uint8_t)(1u << col);
 		compact_mod_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
 	}
@@ -3765,7 +3781,7 @@ private:
 	{
 		if (track < 0 || track >= MLR_NUM_TRACKS) return false;
 		if (mlr_rec_track >= 0) {
-			compact_flash_modifier(4);  /* CLEAR: stop recording first */
+			compact_flash_modifier(7);  /* CLEAR: stop recording first */
 			return false;
 		}
 		compact_remove_from_group(track);
@@ -3815,7 +3831,7 @@ private:
 		uint8_t accepted = 0;
 
 		if (compact_copy_source_ < 0) {
-			compact_flash_modifier(3);
+			compact_flash_modifier(6);
 		} else if (compact_copy_targets_ != 0) {
 			accepted = mlr_copy_track_mask(compact_copy_source_,
 				compact_copy_targets_);
@@ -3832,9 +3848,9 @@ private:
 			copy_flash_color_ = GridColor::Red;
 			copy_flash_samples_remaining_ = invalid ? COPY_FLASH_SAMPLES : 0;
 			copy_flash_period_ = COPY_FLASH_PERIOD;
-			compact_flash_modifier(3);
+			compact_flash_modifier(6);
 		} else if (invalid) {
-			compact_flash_modifier(3);
+			compact_flash_modifier(6);
 		}
 
 		compact_copy_active_ = false;
@@ -3979,9 +3995,9 @@ private:
 					rec_speed_accum = 0;
 					rec_gated = false;
 				}
-			} else if (y == 2 && x == 3 && compact_copy_active_) {
+			} else if (y == 1 && x == 6 && compact_copy_active_) {
 				compact_commit_copy();
-			} else if (y == 2 && x == 4) {
+			} else if (y == 1 && x == 7) {
 				compact_clear_active_ = false;
 			} else if (y == 6 && x == 7 && compact_group_active_) {
 				compact_commit_group();
@@ -3999,7 +4015,27 @@ private:
 		if (y < 1 || y > 6 || x < 0 || x > 7) return;
 
 		if (y == 1) {
-			if (x >= MLR_NUM_TRACKS) return;
+			if (x == 6) {
+				compact_group_active_ = false;
+				compact_group_mask_ = 0;
+				compact_clear_active_ = false;
+				compact_copy_active_ = true;
+				compact_copy_source_ = -1;
+				compact_copy_targets_ = 0;
+				compact_copy_invalid_ = 0;
+				return;
+			}
+			if (x == 7) {
+				compact_group_active_ = false;
+				compact_group_mask_ = 0;
+				compact_copy_active_ = false;
+				compact_copy_source_ = -1;
+				compact_copy_targets_ = 0;
+				compact_copy_invalid_ = 0;
+				compact_clear_active_ = true;
+				return;
+			}
+			if (x < 0 || x >= MLR_NUM_TRACKS) return;
 			if (delete_action_held()) {
 				if (dissolve_group_if_delete_touch(x))
 					return;
@@ -4045,27 +4081,6 @@ private:
 		}
 
 		if (y == 2) {
-			if (x == 3) {
-				compact_group_active_ = false;
-				compact_group_mask_ = 0;
-				compact_clear_active_ = false;
-				compact_copy_active_ = true;
-				compact_copy_source_ = -1;
-				compact_copy_targets_ = 0;
-				compact_copy_invalid_ = 0;
-				return;
-			}
-			if (x == 4) {
-				compact_group_active_ = false;
-				compact_group_mask_ = 0;
-				compact_copy_active_ = false;
-				compact_copy_source_ = -1;
-				compact_copy_targets_ = 0;
-				compact_copy_invalid_ = 0;
-				compact_clear_active_ = true;
-				return;
-			}
-			if (compact_copy_active_ || compact_clear_active_) return;
 			if (x == 0) {
 				compact_record_key(sel, -1);
 				return;
@@ -4458,6 +4473,19 @@ private:
 				}
 				grid.frameLedColorUnchecked(x, row, color, b);
 			}
+			grid.frameLedColorUnchecked(6, row,
+				grid_render_compact_copy_active_ ? GridColor::White : GridColor::Grey,
+				grid_render_compact_copy_active_ ? 12 : 3);
+			grid.frameLedColorUnchecked(7, row,
+				grid_render_compact_clear_active_ ? GridColor::Red : GridColor::Grey,
+				grid_render_compact_clear_active_ ? 12 : 3);
+			if (compact_mod_flash_samples_remaining_ > 0) {
+				uint8_t flash_b = ((compact_mod_flash_samples_remaining_ / COPY_FLASH_PERIOD) & 1) ? 15 : 0;
+				if (compact_mod_flash_mask_ & (1u << 6))
+					grid.frameLedColorUnchecked(6, row, GridColor::Red, flash_b);
+				if (compact_mod_flash_mask_ & (1u << 7))
+					grid.frameLedColorUnchecked(7, row, GridColor::Red, flash_b);
+			}
 			return;
 		}
 
@@ -4500,18 +4528,17 @@ private:
 					b = (rec_blink & 8) ? 12 : 3;
 				grid.frameLedColorUnchecked(1 + i, row, color, b);
 			}
-			grid.frameLedColorUnchecked(3, row,
-				grid_render_compact_copy_active_ ? GridColor::White : GridColor::Grey,
-				grid_render_compact_copy_active_ ? 12 : 3);
-			grid.frameLedColorUnchecked(4, row,
-				grid_render_compact_clear_active_ ? GridColor::Red : GridColor::Grey,
-				grid_render_compact_clear_active_ ? 12 : 3);
-			if (compact_mod_flash_samples_remaining_ > 0) {
-				uint8_t flash_b = ((compact_mod_flash_samples_remaining_ / COPY_FLASH_PERIOD) & 1) ? 15 : 0;
-				if (compact_mod_flash_mask_ & (1u << 3))
-					grid.frameLedColorUnchecked(3, row, GridColor::Red, flash_b);
-				if (compact_mod_flash_mask_ & (1u << 4))
-					grid.frameLedColorUnchecked(4, row, GridColor::Red, flash_b);
+			/* cols 3-7: input meter for the selected track's record source */
+			static const uint8_t kMeterThreshold[5] = { 2, 5, 8, 11, 14 };
+			uint8_t meter = grid_render_input_level_;
+			for (int i = 0; i < 5; i++) {
+				GridColor color;
+				if (i < 2)       color = GridColor::Green;
+				else if (i < 4)  color = GridColor::Amber;
+				else             color = GridColor::Red;
+				bool lit = meter >= kMeterThreshold[i];
+				grid.frameLedColorUnchecked(3 + i, row, lit ? color : GridColor::Grey,
+					lit ? 12 : 1);
 			}
 			return;
 		}

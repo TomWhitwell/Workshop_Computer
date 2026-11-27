@@ -62,8 +62,8 @@ blue      green     violet    violet  violet  violet  violet  red
 TRACK edits one selected track at a time.
 
 ```text
-row 1   T1      T2      T3      T4      T5      T6
-row 2   ARM     IN1     IN2     COPY    CLEAR
+row 1   T1      T2      T3      T4      T5      T6      COPY    CLEAR
+row 2   ARM     IN1     IN2     input level meter (cols 3-7)
 row 3   +3 dB   unity   unity   -6 dB   -6 dB   -12 dB  -12 dB  mute
 row 4   1/4x    1/2x    2/3x    1x      3/2x    2x      4x      REV
 row 5   pan L   2 left  1 left  centre  1 right 2 right pan R   FLIP
@@ -71,25 +71,28 @@ row 6   250 Hz  600 Hz  1.5 kHz 4 kHz   open    GATE    PLAY    GROUP
 row 7   selected track's scrub strip
 ```
 
-### Row 1 — track select
+### Row 1 — track select, copy and clear
 
 - Selected + populated: full track colour.
 - Selected + empty: pulsing grey.
 - Unselected + populated: dim track colour.
 - Unselected + empty: dark grey.
 - Touching a CUT row also selects that track here.
+- **COPY** is at col 6: hold it, tap a populated source track, tap empty
+  destination tracks, then release. Sources show white, valid destinations
+  blink white, occupied destinations show red. Invalid gestures flash COPY red.
+- **CLEAR** is at col 7: hold it, then tap any populated track to delete its
+  audio. Populated tracks show red while CLEAR is held. The deleted track
+  flashes red and becomes a pulsing grey empty track. Deleting also removes
+  the track from any choke group.
 
-### Row 2 — record, copy, clear
+### Row 2 — record and input meter
 
 - **ARM** arms the selected track without changing its input.
 - **IN 1 / IN 2** choose the input and arm the selected track.
-- **COPY**: hold COPY, tap a populated source track, tap empty destination
-  tracks, then release. Sources show white, valid destinations blink white,
-  and occupied destinations show red. Invalid gestures flash COPY red.
-- **CLEAR**: hold CLEAR, then tap any populated track to delete its audio.
-  Populated tracks show red while CLEAR is held. The deleted track flashes red
-  and becomes a pulsing grey empty track. Deleting also removes the track from
-  any choke group.
+- Cols 3-7 are an **input meter** for the selected track's record source:
+  green for low levels, amber as it gets hot, red near clipping.
+- During recording, row 2 becomes the red recording-progress bar.
 - `ALT + ARM` remains an alternative delete shortcut.
 
 ### Row 3 — level
