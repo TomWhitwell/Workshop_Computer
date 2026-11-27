@@ -6,7 +6,7 @@ documentation and covers only the compact layout, its colours and its
 gestures. The 16-wide monome layout is unchanged; a monochrome 8×8 grid shows
 the same layout in brightness only.
 
-![Launchpad 8x8 layout](images/launchpad-8x8-layout.svg)
+![Launchpad 8x8 layout](launchpad-8x8-layout.svg)
 
 ## Physical mapping
 

@@ -73,7 +73,7 @@ Note that the Workshop Computer determines whether it is in USB Host or USB Devi
 
 ### Launchpad Mini MK3 (USB host)
 
-A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works without a monome grid, norns, or gridproxy. MLRws switches it to Programmer mode and uses the compact 8x8 layout described in the [grid docs](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid.md#8x8-grids-and-launchpad-mini-mk3). The top row selects the TRACK, CUT and RECALLS pages; TRACK edits one selected track at a time with that track's own scrub strip on the bottom row, and RECALLS holds the four recall slots plus a live six-track overview. The Launchpad's top-row buttons mirror the grid header, its right-hand column is a dedicated master-volume fader on every page, and the controls are colour-coded by task.
+A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works without a monome grid, norns, or gridproxy. MLRws switches it to Programmer mode and uses the compact 8x8 layout described in the [Launchpad 8x8 guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md). The top row selects the TRACK, CUT and RECALLS pages; TRACK edits one selected track at a time with that track's own scrub strip on the bottom row, and RECALLS holds the four recall slots plus a live six-track overview. The Launchpad's top-row buttons mirror the grid header, its right-hand column is a dedicated master-volume fader on every page, and the controls are colour-coded by task.
 
 As with a grid, the Computer chooses USB host mode at power-on, so plug the Launchpad in and power-cycle (or press Reset on the Computer) if it does not appear.
 

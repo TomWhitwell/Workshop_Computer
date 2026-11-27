@@ -46,96 +46,8 @@ Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described
 
 ## 8x8 grids and Launchpad Mini MK3
 
-An 8x8 grid — including a **Novation Launchpad Mini MK3** plugged directly into the front USB-C port — uses its own intentional layout rather than a compressed 16-wide page. The Launchpad is switched to Programmer mode automatically; no norns or gridproxy is needed. Its top row of round buttons mirrors the top row of the 8x8, and its right-hand column is a dedicated master-volume fader on every page.
-
-The Launchpad uses colour to group controls by task. An 8x8 monome shows the same layout in brightness only.
-
-| Colour | Meaning |
-|---|---|
-| White | selection, COPY, FLIP, active recall, RECALLS page |
-| Blue-grey | inactive navigation and empty slots |
-| Blue | TRACK page, reverse, track 1 |
-| Green | CUT page, playback, track 3 |
-| Violet | patterns (idle/stopped) |
-| Red | recording, delete/CLEAR, ALT |
-| Orange | armed capture, track groups, track 5 |
-| Amber | track level, volume, track 4 |
-| Cyan | speed, track 2 |
-| Teal | pan |
-| Indigo | filter |
-| Magenta | gate, track 6 |
-| Pink | recalls, input selection |
-
-Every track has its own colour, used on the CUT playheads/loops and the TRACK page's track-select row: track 1 blue, 2 cyan, 3 green, 4 amber, 5 orange, 6 magenta. Patterns switch to red/orange/green while recording, armed, or playing.
-
-The top row is shared by every page:
-
-```text
-TRACK   CUT   RECALLS   P1   P2   P3   P4   ALT
-```
-
-The bottom row is master volume on CUT and RECALLS, exactly as on a wider grid. On TRACK it becomes the selected track's scrub strip; master volume remains available from the Main knob and on the other two pages.
-
-### CUT page
-
-The six track rows are the same full-width scrub bars used on wider grids. Each row has eight cutting positions instead of sixteen. Tap to cut, hold two or more keys to make a loop, and use ALT with a cut key to stop the track or clear its loop. Empty track rows remain CV/pulse keyboards.
-
-Touching a track row also selects that track for the TRACK page.
-
-### TRACK page
-
-TRACK edits one selected track at a time, so every parameter fits and remains readable:
-
-```text
-Row 1   track 1   track 2   track 3   track 4   track 5   track 6   COPY   CLEAR
-Row 2   ARM       IN 1      IN 2      input level meter (cols 3-7)
-Row 3   +3 dB   unity   unity   -6 dB   -6 dB   -12 dB  -12 dB  mute
-Row 4   1/4x      1/2x      2/3x      1x        3/2x      2x        4x        REV
-Row 5   pan L ... centre ... pan R                                                FLIP
-Row 6   250 Hz    600 Hz    1.5 kHz   4 kHz     open      GATE      PLAY      GROUP
-Row 7   selected track's CUT strip
-```
-
-- **Select a track** on row 1, or use the COPY/CLEAR keys at the right of that row. A selected populated track is full colour; a selected empty track is pulsing grey. Unselected populated tracks are dim in their track colour, and unselected empty tracks are dark grey. Touching a track on the CUT page selects it here too.
-- **Row 7** is the selected track's scrub strip, in that track's colour. Tap a column to cut there and start/resume the track. Hold two or more keys to set a loop. ALT + a key stops the track or clears its loop. The loop region is dim in the track colour; the playhead is bright while sounding and dim while stopped. While playing, a short fading trail behind the playhead shows the direction: left for forward, right for reverse. Gate-paused tracks show a dim playhead.
-- **ARM / IN 1 / IN 2** arm the selected track for recording and choose its input. Quick recording, switch-started recording, Pulse In 2 gated recording, and ALT + ARM to delete the track's audio all work as documented above.
-- The five keys to the right of IN 2 on row 2 are the **input level meter** for the selected track's record source: green for low levels, amber as it gets hot, red near clipping. While recording, that row switches to the red recording-progress bar.
-- **COPY**: hold COPY, tap a populated source track on row 1, tap one or more empty destination tracks, then release COPY. Populated tracks are white sources; after choosing one, empty destinations blink white and occupied destinations turn red. Releasing copies the valid destinations and flashes them white; an invalid gesture flashes COPY red.
-- **CLEAR**: hold CLEAR and tap any populated track on row 1 to delete its audio. Populated tracks turn red while CLEAR is held; empty tracks stay grey. The deleted track flashes red and then shows as a pulsing grey, empty track. Deleting a track also removes it from any choke group. Stop recording before clearing. ALT + ARM remains an alternative delete shortcut.
-- **ALT + a track key** dissolves a group; it does not delete audio.
-- **Level** is a full-width eight-key fader: full volume at col 0 through to mute at col 7. The five real levels (+3 dB, unity, −6 dB, −12 dB, mute) are spread across the row; a tap snaps to the nearest level and lights that whole zone. Mute is shown as a grey marker at the far right.
-- **Speed** now exposes all seven settings: 1/4x, 1/2x, 2/3x, 1x, 3/2x, 2x and 4x.
-- **Pan** has seven immediate positions: hard left, two steps left, one step left, centre, one step right, two steps right, hard right. FLIP swaps sides without changing the distance from centre. Scenes and CV can still contain the wider grid's intermediate pan positions; they play normally and show on the nearest compact position.
-- **Filter** offers the same five cutoff settings. It is ignored while CV In 2 drives that track's cutoff, matching the wide page.
-- **GATE** toggles gated playback for the selected track. **PLAY** starts or stops it. Pressing PLAY while GATE is on turns gate mode off and stops the track.
-- **GROUP**: hold GROUP, tap two or more populated tracks on row 1, then release GROUP to link them. ALT + a member track dissolves the group.
-
-### RECALLS page
-
-```text
-col 0   col 1   col 2   col 3   col 4   col 5   col 6   col 7
-R1      T1      T2      T3      T4      T5      T6      (free)
-R2      track overview columns
-R3
-R4
-row 5-6 free
-row 7   master volume
-```
-
-Recalls live vertically in column 0:
-
-- Tap an **empty** recall to capture the current state immediately. It turns pink.
-- Tap a **saved** recall to jump to that state. It turns white while active.
-- Tap the **active** recall to return to the state before the recall.
-- `ALT + recall` clears it.
-
-The six track columns are a live overview. Each column shows that track's state: green for playing, magenta for gate mode, blue for reverse, and an amber level bar. Tap a track column to play/stop it; `ALT + tap` toggles gate mode for that track.
-
-Patterns are not duplicated here: P1–P4 remain on the shared top row, available from every page.
-
-USB hubs are not supported on the front port. Plug the Launchpad or grid straight in, and power-cycle (or press Reset on the Computer) after changing what is connected.
-
-The rest of this page describes the 16-wide grid layout. Everything above still applies to 8x8 grids where the two layouts overlap.
+The compact 8x8 / Novation Launchpad Mini MK3 interface has its own layout and
+its own documentation: [Launchpad 8x8 guide](launchpad-8x8.md).
 
 ## Track layout
 
@@ -316,10 +228,8 @@ Multiple tracks can be linked into a **group**: one choke voice spread across ev
 
 A group only decides **which member is speaking**. It does not share speed, reverse, pan, filter or level between members, and it does not loop or sync them.
 
-- **Create a group on 8×8**: hold the **GROUP** key (TRACK page, row 6 col 7), tap two or more populated tracks on row 1, then release GROUP. Members pulse orange while selecting and flash on commit.
-- **Dissolve a group on 8×8**: hold **ALT** and tap any member track on row 1. The former members flash orange and become independent.
-- **Create a group on 16-wide**: hold two or more populated play keys (right-most column) at the same time. Tracks without recorded audio are ignored for grouping. As soon as a second populated play key joins, MLRws cancels the pending gated-playback long-press timer on every held key, so none of them will accidentally enter gated playback. When you start releasing the keys, the **first release** commits the group: every populated play key that was simultaneously held at that moment becomes a group, and their play LEDs flash rapidly to confirm. (The remaining held keys' releases are absorbed silently.) Hold just one play key by itself and the original long-press → gated-playback behaviour is unchanged.
-- **Dissolve a group on 16-wide**: hold the **DELETE** key (row 0 ALT). While DELETE is held, MLRws cycles through every existing group, fast-blinking each group's play keys in turn. Each group flashes twice before moving to the next one so you can see which tracks belong to which group. Touch any key on any member row to dissolve that group; the former members' play LEDs blink twice quickly to confirm.
+- **Create a group**: hold two or more populated play keys (right-most column) at the same time. Tracks without recorded audio are ignored for grouping. As soon as a second populated play key joins, MLRws cancels the pending gated-playback long-press timer on every held key, so none of them will accidentally enter gated playback. When you start releasing the keys, the **first release** commits the group: every populated play key that was simultaneously held at that moment becomes a group, and their play LEDs flash rapidly to confirm. (The remaining held keys' releases are absorbed silently.) Hold just one play key by itself and the original long-press → gated-playback behaviour is unchanged.
+- **Dissolve a group**: hold the **DELETE** key (row 0 ALT). While DELETE is held, MLRws cycles through every existing group, fast-blinking each group's play keys in turn. Each group flashes twice before moving to the next one so you can see which tracks belong to which group. Touch any key on any member row to dissolve that group; the former members' play LEDs blink twice quickly to confirm.
 - **Choke playback**: a group can host at most one playing member at a time. Tapping a stopped member starts it and chokes any sibling that was playing (the playing member stops instantly). Tapping the playing member stops the whole group.
 - **Persistence**: groups survive a power cycle and are saved to the recall blob when created or dissolved.
 
