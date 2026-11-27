@@ -154,6 +154,16 @@ The keys at each of the four grid edges have common functionality no matter whic
 
 The two grid keys at the top left of the grid control which page is selected between page 1: [CUT](#cut-page-playhead-cutting-and-loop-a-section) and page 2: [REC](#rec-page-input-pan-mixer-reverse-filter-and-speed).
 
+### Patterns, recalls and groups
+
+These are three different tools and easy to confuse:
+
+- **Patterns** are timed loops: they record moves with timing and repeat them.
+- **Recalls** are saved states: they capture how things are set now and jump back to that arrangement.
+- **Groups** are live choke relationships: they decide which track in a set is allowed to sound. They do not store moves or timing.
+
+They combine: group tracks, record a pattern that switches between them, then save a recall of the whole setup.
+
 ### Pattern looper
 
 Patterns are **timed motion recorders**. They capture every grid-based event you
@@ -302,11 +312,15 @@ in normal playback mode. Gate-mode state is saved alongside the recall, so each 
 
 ### Track groups
 
-Multiple tracks can be linked into a **group** so that play/pause behaves as a single choke voice across every member.
+Multiple tracks can be linked into a **group**: one choke voice spread across every member. Only one member can sound at a time. Starting a member immediately cuts the playing sibling; tapping the playing member stops the whole group. Think of drum-machine choke groups such as an open/closed hi-hat.
 
-- **Create a group**: hold two or more populated play keys (right-most column) at the same time. Tracks without recorded audio are ignored for grouping. As soon as a second populated play key joins, MLRws cancels the pending gated-playback long-press timer on every held key, so none of them will accidentally enter gated playback. When you start releasing the keys, the **first release** commits the group: every populated play key that was simultaneously held at that moment becomes a group, and their play LEDs flash rapidly to confirm. (The remaining held keys' releases are absorbed silently.) Hold just one play key by itself and the original long-press → gated-playback behaviour is unchanged.
-- **Dissolve a group**: hold the **DELETE** key (row 0 ALT). While DELETE is held, MLRws cycles through every existing group, fast-blinking each group's play keys in turn. Each group flashes twice before moving to the next one so you can see which tracks belong to which group. Touch any key on any member row to dissolve that group; the former members' play LEDs blink twice quickly to confirm.
-- **Choke playback**: a group can host at most one playing member at a time. Tapping a stopped member starts it and chokes any sibling that was playing (the playing member stops instantly). Tapping the playing member stops the whole group. 
+A group only decides **which member is speaking**. It does not share speed, reverse, pan, filter or level between members, and it does not loop or sync them.
+
+- **Create a group on 8×8**: hold the **GROUP** key (TRACK page, row 6 col 7), tap two or more populated tracks on row 1, then release GROUP. Members pulse orange while selecting and flash on commit.
+- **Dissolve a group on 8×8**: hold **ALT** and tap any member track on row 1. The former members flash orange and become independent.
+- **Create a group on 16-wide**: hold two or more populated play keys (right-most column) at the same time. Tracks without recorded audio are ignored for grouping. As soon as a second populated play key joins, MLRws cancels the pending gated-playback long-press timer on every held key, so none of them will accidentally enter gated playback. When you start releasing the keys, the **first release** commits the group: every populated play key that was simultaneously held at that moment becomes a group, and their play LEDs flash rapidly to confirm. (The remaining held keys' releases are absorbed silently.) Hold just one play key by itself and the original long-press → gated-playback behaviour is unchanged.
+- **Dissolve a group on 16-wide**: hold the **DELETE** key (row 0 ALT). While DELETE is held, MLRws cycles through every existing group, fast-blinking each group's play keys in turn. Each group flashes twice before moving to the next one so you can see which tracks belong to which group. Touch any key on any member row to dissolve that group; the former members' play LEDs blink twice quickly to confirm.
+- **Choke playback**: a group can host at most one playing member at a time. Tapping a stopped member starts it and chokes any sibling that was playing (the playing member stops instantly). Tapping the playing member stops the whole group.
 - **Persistence**: groups survive a power cycle and are saved to the recall blob when created or dissolved.
 
 ### Recording

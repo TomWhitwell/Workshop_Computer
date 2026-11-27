@@ -17,6 +17,19 @@ the same layout in brightness only.
   master volume; on TRACK it is a vertical copy of the scrub strip.
 - MLRws switches the Launchpad to Programmer mode automatically.
 
+## Three tools, three jobs
+
+These are easy to mix up, so keep them separate:
+
+| Tool | What it is |
+|---|---|
+| **Patterns P1–P4** | Timed motion loops. They record what you do with timing and play it back in a loop. They latch on/off, can run together, and keep repeating. |
+| **Recalls R1–R4** | Saved states. They capture how everything is set right now and jump back to that arrangement in one tap. They do not repeat or carry timing. |
+| **Groups** | Live choke relationships between tracks. They decide which member of a group is allowed to sound; they do not store moves or timing. |
+
+They combine: group tracks into a choke voice, record a pattern that switches
+between the group members, then save a recall of the whole setup.
+
 ## Colour language
 
 | Colour | Meaning |
@@ -173,15 +186,44 @@ Tap a column to play/stop that track; `ALT + tap` toggles its gate mode.
 Patterns are not duplicated on this page: P1–P4 remain on the shared top row,
 available on every page.
 
-## Grouping
+## Grouping — choke groups
 
-1. Hold **GROUP**.
+A group links several populated tracks into a **single choke voice**. Only one
+member can sound at a time. Starting a member immediately cuts off whichever
+sibling was playing; tapping the playing member again stops the whole group.
+
+Think of drum-machine choke groups: an open hi-hat cutting a closed one, or a
+kick/snare/hat set where one sound always replaces the last.
+
+A group only controls **which member is speaking**. It does **not** share speed,
+reverse, pan, filter or level, and it does not loop or sync the members. Each
+track keeps its own settings.
+
+### Create
+
+1. Hold **GROUP** (TRACK page, row 6 col 7).
 2. Tap two or more populated tracks on row 1.
 3. Release GROUP.
 
-Members pulse orange while selecting and flash orange on commit. A group is a
-choke voice: starting one member stops the playing sibling. `ALT + any member
-track` dissolves the group. Groups persist across power cycles.
+Members pulse orange while you select and flash orange on commit. Empty tracks
+cannot join, and selecting only one track does nothing.
+
+### Play
+
+- Tap a stopped member: it starts and chokes whichever sibling was playing.
+- Tap the playing member: the whole group stops.
+- GATE mode is still per track. Holding a gated member’s cut key pauses a
+  playing sibling and restores it when the gate ends.
+
+### Dissolve
+
+Hold **ALT** (top row, col 7), then tap any member track on row 1. The former
+members flash orange and become independent. Audio and settings are untouched.
+
+Groups are saved with the scene and survive a power cycle.
+
+On a 16-wide grid the same choke behaviour is created by holding several
+play-column keys at once; the compact layout gives it an explicit GROUP key.
 
 ## Gate and play
 
