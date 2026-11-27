@@ -46,7 +46,7 @@ Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described
 
 ## 8x8 grids and Launchpad Mini MK3
 
-An 8x8 grid — including a **Novation Launchpad Mini MK3** plugged directly into the front USB-C port — uses its own intentional layout rather than a compressed 16-wide page. The Launchpad is switched to Programmer mode automatically; no norns or gridproxy is needed. Its top row of round buttons mirrors the top row of the 8x8, and its right-hand column mirrors the master-volume row.
+An 8x8 grid — including a **Novation Launchpad Mini MK3** plugged directly into the front USB-C port — uses its own intentional layout rather than a compressed 16-wide page. The Launchpad is switched to Programmer mode automatically; no norns or gridproxy is needed. Its top row of round buttons mirrors the top row of the 8x8, and its right-hand column is a dedicated master-volume fader on every page.
 
 The Launchpad uses colour to group controls by task. An 8x8 monome shows the same layout in brightness only.
 
@@ -97,7 +97,7 @@ Row 7   selected track's CUT strip
 ```
 
 - **Select a track** on row 1, or use the COPY/CLEAR keys at the right of that row. A selected populated track is full colour; a selected empty track is pulsing grey. Unselected populated tracks are dim in their track colour, and unselected empty tracks are dark grey. Touching a track on the CUT page selects it here too.
-- **Row 7** is the selected track's scrub strip, in that track's colour. Tap a column to cut there and start/resume the track. Hold two or more keys to set a loop. ALT + a key stops the track or clears its loop. The loop region is dim in the track colour; the playhead is bright while sounding and dim while stopped. While playing, a short fading trail behind the playhead shows the direction: left for forward, right for reverse. Gate-paused tracks show a dim playhead. On Launchpad, the right-hand column is a vertical mirror of this strip on the TRACK page.
+- **Row 7** is the selected track's scrub strip, in that track's colour. Tap a column to cut there and start/resume the track. Hold two or more keys to set a loop. ALT + a key stops the track or clears its loop. The loop region is dim in the track colour; the playhead is bright while sounding and dim while stopped. While playing, a short fading trail behind the playhead shows the direction: left for forward, right for reverse. Gate-paused tracks show a dim playhead.
 - **ARM / IN 1 / IN 2** arm the selected track for recording and choose its input. Quick recording, switch-started recording, Pulse In 2 gated recording, and ALT + ARM to delete the track's audio all work as documented above.
 - The five keys to the right of IN 2 on row 2 are the **input level meter** for the selected track's record source: green for low levels, amber as it gets hot, red near clipping. While recording, that row switches to the red recording-progress bar.
 - **COPY**: hold COPY, tap a populated source track on row 1, tap one or more empty destination tracks, then release COPY. Populated tracks are white sources; after choosing one, empty destinations blink white and occupied destinations turn red. Releasing copies the valid destinations and flashes them white; an invalid gesture flashes COPY red.

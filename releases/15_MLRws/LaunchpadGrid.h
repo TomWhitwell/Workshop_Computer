@@ -53,6 +53,12 @@ public:
 	uint16_t heldRowMask(uint8_t y) const;
 	uint16_t heldColMask(uint8_t x) const;
 
+	/* ---- independent right-hand column buttons ---- */
+	bool sideKeyDown() const { return side_down_this_sample_; }
+	bool sideKeyUp() const { return side_up_this_sample_; }
+	uint8_t sideLastX() const { return side_last_x_; }
+	bool sideHeld(uint8_t x) const;
+
 	/* ---- LEDs ---- */
 	void led(uint8_t x, uint8_t y, uint8_t level);
 	void ledOn(uint8_t x, uint8_t y) { led(x, y, 15); }
@@ -77,6 +83,10 @@ public:
 	void submitFrame() { frame_dirty_ = true; }
 	uint8_t *ledBuffer() { return frame_; }
 	void markDirty() { frame_dirty_ = true; }
+
+	/* Right-hand column LEDs (independent of row 7). */
+	void sideClear();
+	void sideLedColor(uint8_t x, GridColor color, uint8_t level);
 
 private:
 	struct Event {
@@ -104,7 +114,14 @@ private:
 	uint16_t held_row_mask_[ROWS] = {};
 	uint16_t held_col_mask_[COLS] = {};
 
+	/* Right-column buttons report separately from virtual row 7. */
+	bool side_down_this_sample_ = false;
+	bool side_up_this_sample_ = false;
+	uint8_t side_last_x_ = 0;
+	uint16_t side_held_mask_ = 0;
+
 	uint8_t frame_[COLS * ROWS] = {};  /* high nibble GridColor, low nibble level */
+	uint8_t side_frame_[ROWS] = {};    /* same encoding, right-hand column */
 	uint8_t sent_[100];             /* indexed by Launchpad LED id; 0xFF = unknown */
 	bool frame_dirty_ = false;
 

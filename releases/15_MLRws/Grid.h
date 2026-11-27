@@ -123,6 +123,17 @@ public:
 		}
 	}
 
+	/* ---- independent right-hand column (Launchpad only) ---- */
+	bool sideKeyDown() const { return active() == Active::Launchpad && lp_.sideKeyDown(); }
+	bool sideKeyUp() const { return active() == Active::Launchpad && lp_.sideKeyUp(); }
+	uint8_t sideLastX() const { return active() == Active::Launchpad ? lp_.sideLastX() : 0; }
+	bool sideHeld(uint8_t x) const { return active() == Active::Launchpad && lp_.sideHeld(x); }
+	void sideClear() { if (active() == Active::Launchpad) lp_.sideClear(); }
+	void sideLedColor(uint8_t x, GridColor color, uint8_t level)
+	{
+		if (active() == Active::Launchpad) lp_.sideLedColor(x, color, level);
+	}
+
 	uint16_t heldRowMask(uint8_t y) const
 	{
 		switch (active()) {

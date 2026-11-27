@@ -13,8 +13,7 @@ the same layout in brightness only.
 - The 8×8 pad grid maps 1:1 to the MLRws grid.
 - The **top pad row** is the shared page row. The **bottom pad row** is row 7.
 - The Launchpad's **8 round buttons above the grid** mirror the top pad row.
-- The **8 round buttons on the right** mirror row 7. On CUT and RECALLS this is
-  master volume; on TRACK it is a vertical copy of the scrub strip.
+- The **8 round buttons on the right** are an independent master-volume fader on every page: bottom = silent, top = full.
 - MLRws switches the Launchpad to Programmer mode automatically.
 
 ## Three tools, three jobs

@@ -550,6 +550,7 @@ public:
 				process_delete_reset_hold();
 				if (!small_grid_ || play_page != PAGE_REC)
 					process_bottom_master_control();
+				process_side_master_control();
 				process_extra_rows();
 			}
 			service_settings_autosave();
@@ -2408,6 +2409,27 @@ private:
 		master_knob_last_raw_ = master_knob_arm_raw_;
 		master_knob_takeover_armed_ = true;
 		mlr_master_override = true;  /* suppress pattern master events */
+
+		dispatch_event(MLR_EVT_MASTER, (uint8_t)(raw >> 8), (int8_t)(raw & 0xFF), 0);
+	}
+
+	/* Dedicated right-hand column on the Launchpad: vertical master fader,
+	 * available on every page. Bottom button = silent, top = full. */
+	void process_side_master_control()
+	{
+		if (!grid.sideKeyDown()) return;
+		int x = grid.sideLastX();
+		if (x < 0) x = 0;
+		if (x > 7) x = 7;
+
+		uint16_t raw = (uint16_t)(((uint32_t)x * 4095u + 3u) / 7u);
+		if (raw > 4095u) raw = 4095u;
+		mlr_master_level_raw = raw;
+		note_master_level_changed();
+		master_knob_arm_raw_ = KnobVal(Knob::Main);
+		master_knob_last_raw_ = master_knob_arm_raw_;
+		master_knob_takeover_armed_ = true;
+		mlr_master_override = true;
 
 		dispatch_event(MLR_EVT_MASTER, (uint8_t)(raw >> 8), (int8_t)(raw & 0xFF), 0);
 	}
@@ -4287,6 +4309,20 @@ private:
 		}
 	}
 
+	/* Right-hand Launchpad column: dedicated master fader on every page. */
+	void __not_in_flash("draw_side_master") draw_side_master()
+	{
+		if (!grid.ready()) return;
+		grid.sideClear();
+		uint32_t raw = (uint32_t)mlr_master_level_raw;
+		uint32_t segs = ((raw * 8u) + 4094u) / 4095u;  /* ceil */
+		if (segs > 8u) segs = 8u;
+		for (uint32_t i = 0; i < segs; i++) {
+			uint8_t g = (uint8_t)(2u + (i * 10u) / 7u);
+			grid.sideLedColor((uint8_t)i, GridColor::White, g);
+		}
+	}
+
 	/* Bottom-half "extra" rows on a tall grid (rows 8..grid.rows()-1).
 	 * A permanent free keyboard layer on 16-row grids. The pitch map repeats
 	 * the top half, so middle C is at both (8,4) and (8,12). */
@@ -4392,6 +4428,7 @@ private:
 			int sel = (int)grid_render_compact_track_;
 			if (sel < 0 || sel >= MLR_NUM_TRACKS) sel = 0;
 			draw_compact_track_strip(sel);
+			draw_side_master();
 			grid.submitFrame();
 			return;
 		}
@@ -4636,6 +4673,7 @@ private:
 		}
 		if (phase > MLR_NUM_TRACKS) {
 			draw_bottom_vu_row();
+			draw_side_master();
 			grid.submitFrame();
 			return;
 		}
@@ -4701,6 +4739,7 @@ private:
 		if (phase > MLR_NUM_TRACKS) {
 			draw_bottom_vu_row();
 			draw_extra_rows();
+			draw_side_master();
 			grid.submitFrame();
 			return;
 		}
@@ -4920,6 +4959,7 @@ private:
 			draw_empty_track_keyboard_overlay();
 			draw_bottom_vu_row();
 			draw_extra_rows();
+			draw_side_master();
 			grid.submitFrame();
 			return;
 		}
@@ -5005,6 +5045,7 @@ private:
 			grid.frameLedUnchecked(c + cs, row, bright);
 		}
 		draw_bottom_vu_row();
+		draw_side_master();
 		grid.submitFrame();
 	}
 

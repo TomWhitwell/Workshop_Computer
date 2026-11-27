@@ -95,6 +95,11 @@ void LaunchpadGrid::reset_state()
 	memset(held_row_mask_, 0, sizeof(held_row_mask_));
 	memset(held_col_mask_, 0, sizeof(held_col_mask_));
 	memset(frame_, 0, sizeof(frame_));
+	memset(side_frame_, 0, sizeof(side_frame_));
+	side_down_this_sample_ = false;
+	side_up_this_sample_ = false;
+	side_last_x_ = 0;
+	side_held_mask_ = 0;
 	memset(sent_, 0xFF, sizeof(sent_));
 	frame_dirty_ = false;
 	ready_ = false;
@@ -178,10 +183,9 @@ void LaunchpadGrid::handle_cc(uint8_t cc, bool down)
 		return;
 	}
 
-	/* Right-hand column: 19,29,...,89 bottom to top.  Mirror MLR row 7
-	 * (the master-volume bar), so the top button is full volume. */
+	/* Right-hand column: 19,29,...,89 bottom to top. Independent control. */
 	if (cc >= 19 && cc <= 89 && (cc % 10u) == 9u) {
-		push_event((uint8_t)(cc / 10u - 1u), 7, down ? 1u : 0u);
+		push_event((uint8_t)(cc / 10u - 1u), 8, down ? 1u : 0u);
 	}
 }
 
@@ -296,9 +300,9 @@ bool LaunchpadGrid::send_frame_chunk()
 	for (uint8_t x = 0; x < COLS; x++)
 		add((uint8_t)(91u + x), frame_[0 * COLS + x]);
 
-	/* Right column mirrors MLR row 7 (master volume). */
+	/* Right column: independent master fader. */
 	for (uint8_t x = 0; x < COLS; x++)
-		add((uint8_t)((x + 1u) * 10u + 9u), frame_[7 * COLS + x]);
+		add((uint8_t)((x + 1u) * 10u + 9u), side_frame_[x]);
 
 	/* Logo: lit while the Launchpad is ready. */
 	add(99, 3);
@@ -356,6 +360,8 @@ void LaunchpadGrid::poll(uint8_t max_events)
 {
 	key_down_this_sample_ = false;
 	key_up_this_sample_ = false;
+	side_down_this_sample_ = false;
+	side_up_this_sample_ = false;
 
 	uint8_t processed = 0;
 	while ((max_events == 0 || processed < max_events) && ev_r_ != ev_w_) {
@@ -365,7 +371,19 @@ void LaunchpadGrid::poll(uint8_t max_events)
 		ev_r_ = (uint8_t)((r + 1u) & kEventQueueMask);
 		processed++;
 
-		if (ev.x >= COLS || ev.y >= ROWS) continue;
+		if (ev.x >= COLS) continue;
+		if (ev.y == 8) {
+			side_last_x_ = ev.x;
+			if (ev.z) {
+				side_down_this_sample_ = true;
+				side_held_mask_ |= (uint16_t)(1u << ev.x);
+			} else {
+				side_up_this_sample_ = true;
+				side_held_mask_ &= (uint16_t)~(1u << ev.x);
+			}
+			continue;
+		}
+		if (ev.y >= ROWS) continue;
 		last_event_x_ = ev.x;
 		last_event_y_ = ev.y;
 
@@ -386,6 +404,7 @@ void LaunchpadGrid::poll(uint8_t max_events)
 		memset(held_row_mask_, 0, sizeof(held_row_mask_));
 		memset(held_col_mask_, 0, sizeof(held_col_mask_));
 		any_key_held_count_ = 0;
+		side_held_mask_ = 0;
 		reset_pending_ = false;
 	}
 }
@@ -406,6 +425,12 @@ uint16_t LaunchpadGrid::heldColMask(uint8_t x) const
 {
 	if (x >= COLS) return 0;
 	return held_col_mask_[x];
+}
+
+bool LaunchpadGrid::sideHeld(uint8_t x) const
+{
+	if (x >= COLS) return false;
+	return (side_held_mask_ >> x) & 1u;
 }
 
 void LaunchpadGrid::led(uint8_t x, uint8_t y, uint8_t level)
@@ -500,6 +525,20 @@ void LaunchpadGrid::frameLedColorUnchecked(int x, int y, GridColor color, uint8_
 	if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
 	if (level > 15) level = 15;
 	frame_[y * COLS + x] = encode_led(color, level);
+}
+
+void LaunchpadGrid::sideClear()
+{
+	memset(side_frame_, 0, sizeof(side_frame_));
+	frame_dirty_ = true;
+}
+
+void LaunchpadGrid::sideLedColor(uint8_t x, GridColor color, uint8_t level)
+{
+	if (x >= COLS) return;
+	if (level > 15) level = 15;
+	side_frame_[x] = encode_led(color, level);
+	frame_dirty_ = true;
 }
 
 /* ------------------------------------------------------------------ */
