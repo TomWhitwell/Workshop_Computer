@@ -64,7 +64,7 @@ TRACK edits one selected track at a time.
 ```text
 row 1   T1      T2      T3      T4      T5      T6
 row 2   ARM     IN1     IN2     COPY    CLEAR
-row 3   +3 dB   unity   -6 dB   -12 dB  mute
+row 3   +3 dB   unity   unity   -6 dB   -6 dB   -12 dB  -12 dB  mute
 row 4   1/4x    1/2x    2/3x    1x      3/2x    2x      4x      REV
 row 5   pan L   2 left  1 left  centre  1 right 2 right pan R   FLIP
 row 6   250 Hz  600 Hz  1.5 kHz 4 kHz   open    GATE    PLAY    GROUP
@@ -94,8 +94,10 @@ row 7   selected track's scrub strip
 
 ### Row 3 — level
 
-Five fixed settings from loudest to mute. The current setting is bright amber;
-lower-volume keys to its right stay dim, and louder keys to its left are dark.
+A full-width eight-key fader: full volume at col 0 through to mute at col 7.
+The five real settings (+3 dB, unity, −6 dB, −12 dB, mute) are spread across
+the row. Tap a key to snap to the nearest setting; the whole zone for that
+setting lights bright amber. Mute is a grey marker at the far right.
 
 ### Row 4 — speed and reverse
 

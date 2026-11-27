@@ -3683,6 +3683,19 @@ private:
 	 * display at the nearest compact key; FLIP keeps the exact magnitude. */
 	static constexpr int8_t kCompactPanPositions[7] = { -6, -4, -2, 0, 2, 4, 6 };
 
+	/* Five volume slots spread over all eight level keys: full at col 0,
+	 * mute at col 7. The two middle slots each span two keys. */
+	static constexpr uint8_t kCompactVolStart[MLR_NUM_VOL_SLOTS] = { 0, 1, 3, 5, 7 };
+	static constexpr uint8_t kCompactVolEnd[MLR_NUM_VOL_SLOTS]   = { 0, 2, 4, 6, 7 };
+
+	static int compact_vol_slot_from_col(int col)
+	{
+		int slot = (col * (MLR_NUM_VOL_SLOTS - 1) + 3) / 7;
+		if (slot < 0) slot = 0;
+		if (slot >= MLR_NUM_VOL_SLOTS) slot = MLR_NUM_VOL_SLOTS - 1;
+		return slot;
+	}
+
 	int compact_pan_index(int pan_q8) const
 	{
 		int idx = (pan_q8 + MLR_PAN_STEPS * 256 + 256) / (2 * 256);
@@ -4065,8 +4078,7 @@ private:
 		}
 
 		if (y == 3) {
-			if (x < MLR_NUM_VOL_SLOTS)
-				group_set_volume(sel, x);
+			group_set_volume(sel, compact_vol_slot_from_col(x));
 			return;
 		}
 
@@ -4505,17 +4517,23 @@ private:
 		}
 
 		if (row == 3) {
-			/* Five volume slots, same layout as the wide mixer. */
-			static const uint8_t vol_gradient[MLR_NUM_VOL_SLOTS] = { 12, 9, 6, 3, 1 };
+			/* Full volume at col 0, mute at col 7. The five slots are
+			 * spread across all eight keys; the current slot lights its
+			 * whole zone. */
 			uint8_t cur = mlr_tracks[sel].volume_slot;
 			if (cur >= MLR_NUM_VOL_SLOTS) cur = MLR_NUM_VOL_SLOTS - 1;
-			for (int c = 0; c < MLR_NUM_VOL_SLOTS; c++) {
-				uint8_t b;
-				if ((uint8_t)c == cur)      b = 14;
-				else if ((uint8_t)c > cur)  b = vol_gradient[c];
-				else                        b = 2;
-				grid.frameLedColorUnchecked(c, row,
-					((uint8_t)c >= cur) ? GridColor::Amber : GridColor::Inactive, b);
+			uint8_t start = kCompactVolStart[cur];
+			uint8_t end = kCompactVolEnd[cur];
+			for (int c = 0; c < 8; c++) {
+				bool in_zone = ((uint8_t)c >= start && (uint8_t)c <= end);
+				if (cur == MLR_NUM_VOL_SLOTS - 1) {
+					/* mute: grey marker at the far right, not an amber level */
+					grid.frameLedColorUnchecked(c, row, GridColor::Grey,
+						in_zone ? 10 : 1);
+				} else {
+					grid.frameLedColorUnchecked(c, row, GridColor::Amber,
+						in_zone ? 14 : 2);
+				}
 			}
 			return;
 		}

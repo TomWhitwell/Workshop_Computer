@@ -89,7 +89,7 @@ TRACK edits one selected track at a time, so every parameter fits and remains re
 ```text
 Row 1   track 1   track 2   track 3   track 4   track 5   track 6
 Row 2   ARM       IN 1      IN 2      COPY      CLEAR
-Row 3   +3 dB     unity     -6 dB     -12 dB    mute
+Row 3   +3 dB   unity   unity   -6 dB   -6 dB   -12 dB  -12 dB  mute
 Row 4   1/4x      1/2x      2/3x      1x        3/2x      2x        4x        REV
 Row 5   pan L ... centre ... pan R                                                FLIP
 Row 6   250 Hz    600 Hz    1.5 kHz   4 kHz     open      GATE      PLAY      GROUP
@@ -102,7 +102,7 @@ Row 7   selected track's CUT strip
 - **COPY**: hold COPY, tap a populated source track on row 1, tap one or more empty destination tracks, then release COPY. Populated tracks are white sources; after choosing one, empty destinations blink white and occupied destinations turn red. Releasing copies the valid destinations and flashes them white; an invalid gesture flashes COPY red.
 - **CLEAR**: hold CLEAR and tap any populated track on row 1 to delete its audio. Populated tracks turn red while CLEAR is held; empty tracks stay grey. The deleted track flashes red and then shows as a pulsing grey, empty track. Deleting a track also removes it from any choke group. Stop recording before clearing. ALT + ARM remains an alternative delete shortcut.
 - **ALT + a track key** dissolves a group; it does not delete audio.
-- **Level** uses the same five slots as the wide mixer.
+- **Level** is a full-width eight-key fader: full volume at col 0 through to mute at col 7. The five real levels (+3 dB, unity, −6 dB, −12 dB, mute) are spread across the row; a tap snaps to the nearest level and lights that whole zone. Mute is shown as a grey marker at the far right.
 - **Speed** now exposes all seven settings: 1/4x, 1/2x, 2/3x, 1x, 3/2x, 2x and 4x.
 - **Pan** has seven immediate positions: hard left, two steps left, one step left, centre, one step right, two steps right, hard right. FLIP swaps sides without changing the distance from centre. Scenes and CV can still contain the wider grid's intermediate pan positions; they play normally and show on the nearest compact position.
 - **Filter** offers the same five cutoff settings. It is ignored while CV In 2 drives that track's cutoff, matching the wide page.

@@ -61,12 +61,12 @@
     <!-- row 3 -->
     <rect x="20" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="38" y="238" class="t lt">+3</text>
     <rect x="58" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="76" y="238" class="t lt">UNI</text>
-    <rect x="96" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="114" y="238" class="t lt">-6</text>
-    <rect x="134" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="152" y="238" class="t lt">-12</text>
-    <rect x="172" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="190" y="238" class="t lt">MUTE</text>
-    <rect x="210" y="220" width="36" height="36" rx="4" fill="#1A1A24"/>
-    <rect x="248" y="220" width="36" height="36" rx="4" fill="#1A1A24"/>
-    <rect x="286" y="220" width="36" height="36" rx="4" fill="#1A1A24"/>
+    <rect x="96" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="114" y="238" class="t lt">UNI</text>
+    <rect x="134" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="152" y="238" class="t lt">-6</text>
+    <rect x="172" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="190" y="238" class="t lt">-6</text>
+    <rect x="210" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="228" y="238" class="t lt">-12</text>
+    <rect x="248" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="266" y="238" class="t lt">-12</text>
+    <rect x="286" y="220" width="36" height="36" rx="4" fill="#5A5A68"/><text x="304" y="238" class="t dk">MUTE</text>
 
     <!-- row 4 -->
     <rect x="20" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="38" y="276" class="t lt">1/4</text>
