@@ -6,7 +6,7 @@ MLRws is a remix of the classic MLR [grid](https://monome.org/docs/grid/)-based 
 
 MLRws is my own six-track, grid-optional spin on MLR that works within the constraints of the Workshop Computer and also gave me an oppotunity to demonstrate a few things that I hadn't tried yet on the Computer and provide example code for these things, namely:
 
-If you do not have a monome grid, a **Novation Launchpad Mini MK3** plugged into the front USB-C works directly. It gets the compact 8x8 layout, with dedicated CUT, TRACK and SCENES pages and colour-coded controls. No norns or gridproxy is needed.
+If you do not have a monome grid, a **Novation Launchpad Mini MK3** plugged into the front USB-C works directly. It gets the compact 8x8 layout, with dedicated CUT, TRACK and RECALLS pages and colour-coded controls. No norns or gridproxy is needed.
 
 - Sample storage, recording, and playback using the on-card flash. This allows busting out of those goldfish-style time limits.
 
@@ -73,7 +73,7 @@ Note that the Workshop Computer determines whether it is in USB Host or USB Devi
 
 ### Launchpad Mini MK3 (USB host)
 
-A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works without a monome grid, norns, or gridproxy. MLRws switches it to Programmer mode and uses the compact 8x8 layout described in the [grid docs](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid.md#8x8-grids-and-launchpad-mini-mk3). The top row selects the TRACK, CUT and SCENES pages; TRACK edits one selected track at a time with that track's own scrub strip on the bottom row, and SCENES holds the pattern and recall slots. The Launchpad's top-row buttons and right-hand column mirror the grid rows, and the controls are colour-coded by task.
+A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works without a monome grid, norns, or gridproxy. MLRws switches it to Programmer mode and uses the compact 8x8 layout described in the [grid docs](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid.md#8x8-grids-and-launchpad-mini-mk3). The top row selects the TRACK, CUT and RECALLS pages; TRACK edits one selected track at a time with that track's own scrub strip on the bottom row, and RECALLS holds the four recall slots plus a live six-track overview. The Launchpad's top-row buttons and right-hand column mirror the grid rows, and the controls are colour-coded by task.
 
 As with a grid, the Computer chooses USB host mode at power-on, so plug the Launchpad in and power-cycle (or press Reset on the Computer) if it does not appear.
 

@@ -2628,6 +2628,36 @@ static void snapshot_into(mlr_recall_t *r)
 			r->count++;
 		}
 
+		/* input channel */
+		if (r->count < MLR_PATTERN_MAX_EVENTS) {
+			r->events[r->count].type = MLR_EVT_CHANNEL;
+			r->events[r->count].track = (uint8_t)t;
+			r->events[r->count].param_a = (int8_t)(tr->recorded_channel & 0x01u);
+			r->events[r->count].param_b = 0;
+			r->events[r->count].timestamp_ms = 0;
+			r->count++;
+		}
+
+		/* pan */
+		if (r->count < MLR_PATTERN_MAX_EVENTS) {
+			r->events[r->count].type = MLR_EVT_PAN;
+			r->events[r->count].track = (uint8_t)t;
+			r->events[r->count].param_a = (int8_t)tr->pan;
+			r->events[r->count].param_b = 0;
+			r->events[r->count].timestamp_ms = 0;
+			r->count++;
+		}
+
+		/* low-pass filter */
+		if (r->count < MLR_PATTERN_MAX_EVENTS) {
+			r->events[r->count].type = MLR_EVT_LPF;
+			r->events[r->count].track = (uint8_t)t;
+			r->events[r->count].param_a = (int8_t)tr->lpf_slot;
+			r->events[r->count].param_b = 0;
+			r->events[r->count].timestamp_ms = 0;
+			r->count++;
+		}
+
 		/* volume */
 		if (r->count < MLR_PATTERN_MAX_EVENTS) {
 			r->events[r->count].type = MLR_EVT_VOLUME;

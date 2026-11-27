@@ -52,12 +52,12 @@ The Launchpad uses colour to group controls by task. An 8x8 monome shows the sam
 
 | Colour | Meaning |
 |---|---|
-| White | selection, COPY, active recall, neutral actions |
+| White | selection, COPY, FLIP, active recall, RECALLS page |
 | Blue-grey | inactive navigation and empty slots |
 | Blue | TRACK page, reverse, track 1 |
 | Green | CUT page, playback, track 3 |
-| Violet | SCENES page, patterns (stopped/idle) |
-| Red | recording, ALT/delete |
+| Violet | patterns (idle/stopped) |
+| Red | recording, delete/CLEAR, ALT |
 | Orange | armed capture, track groups, track 5 |
 | Amber | track level, volume, track 4 |
 | Cyan | speed, track 2 |
@@ -66,15 +66,15 @@ The Launchpad uses colour to group controls by task. An 8x8 monome shows the sam
 | Magenta | gate, track 6 |
 | Pink | recalls, input selection |
 
-Every track has its own colour, used on the CUT playheads/loops and the TRACK page's track-select row: track 1 blue, 2 cyan, 3 green, 4 amber, 5 orange, 6 magenta. Patterns and recalls switch to red/orange/green while recording, armed, or playing.
+Every track has its own colour, used on the CUT playheads/loops and the TRACK page's track-select row: track 1 blue, 2 cyan, 3 green, 4 amber, 5 orange, 6 magenta. Patterns switch to red/orange/green while recording, armed, or playing.
 
 The top row is shared by every page:
 
 ```text
-TRACK   CUT   SCENES   P1   P2   P3   P4   ALT
+TRACK   CUT   RECALLS   P1   P2   P3   P4   ALT
 ```
 
-The bottom row is master volume on CUT and SCENES, exactly as on a wider grid. On TRACK it becomes the selected track's scrub strip; master volume remains available from the Main knob and on the other two pages.
+The bottom row is master volume on CUT and RECALLS, exactly as on a wider grid. On TRACK it becomes the selected track's scrub strip; master volume remains available from the Main knob and on the other two pages.
 
 ### CUT page
 
@@ -109,16 +109,28 @@ Row 7   selected track's CUT strip
 - **GATE** toggles gated playback for the selected track. **PLAY** starts or stops it. Pressing PLAY while GATE is on turns gate mode off and stops the track.
 - **GROUP**: hold GROUP, tap two or more populated tracks on row 1, then release GROUP to link them. ALT + a member track dissolves the group.
 
-### SCENES page
+### RECALLS page
 
 ```text
-Row 1   P1   P2   P3   P4   R1   R2   R3   R4
-Row 2   (reserved for the dedicated compact CV keyboard)
-...
-Row 7   master volume
+col 0   col 1   col 2   col 3   col 4   col 5   col 6   col 7
+R1      T1      T2      T3      T4      T5      T6      (free)
+R2      track overview columns
+R3
+R4
+row 5-6 free
+row 7   master volume
 ```
 
-Patterns 1–4 and recalls 1–4 sit together on row 1. Empty recalls arm capture; pressing the same recall again finishes and saves it. Recalls execute, undo, and clear with ALT exactly like the recall keys on a 16-wide grid. The dedicated compact CV keyboard is planned for a later pass; empty track rows on CUT already provide CV/pulse playing in the meantime.
+Recalls live vertically in column 0:
+
+- Tap an **empty** recall to capture the current state immediately. It turns pink.
+- Tap a **saved** recall to jump to that state. It turns white while active.
+- Tap the **active** recall to return to the state before the recall.
+- `ALT + recall` clears it.
+
+The six track columns are a live overview. Each column shows that track's state: green for playing, magenta for gate mode, blue for reverse, and an amber level bar. Tap a track column to play/stop it; `ALT + tap` toggles gate mode for that track.
+
+Patterns are not duplicated here: P1–P4 remain on the shared top row, available from every page.
 
 USB hubs are not supported on the front port. Plug the Launchpad or grid straight in, and power-cycle (or press Reset on the Computer) after changing what is connected.
 
@@ -166,16 +178,14 @@ layer different-length loops.
 ### Recall
 
 Recalls are **instant snapshots** of every track's state (current cut
-position, loop region, speed, reverse, volume, pan, filter, gate flags). They have no
-timing: pressing a recall instantly places all tracks into the snapshot
-state.
+position, loop region, speed, reverse, input channel, volume, pan, filter)
+and the playing patterns. They have no timing: pressing a recall instantly
+places all tracks into the snapshot state.
 
-Recall are controlled by using the second group of 4 dim LEDs to the right of the pattern looper in the top row. Touch an empty recall slot to capture the current configuration as a recall. Recall a captured recall from any other grid state by touching the corresponding recall key. Note that when you are in a grid state that does not correspond to any recorded recall and you switch to a recall with the recall keys, pressing the same recall key will switch you back to your previous state without having to capture that state- so you can easily have momentary switches to recalls without losing progress.
+On a 16-wide grid, the four recall keys are the second group of four LEDs in the top row. On 8×8 they live in the RECALLS page. Tap an empty slot to capture the current state immediately. Tap a saved recall to jump to it; it turns bright while active. Tapping the active recall returns to the state before the recall, so you can use recalls as momentary switches without losing progress. ALT + recall clears it.
 
 Recalls are themselves recorded into patterns, so you can build a pattern
 that triggers different recalls at different times.
-
-Overwriting a recall requires that you clear the old one by holding the delete key then pressing the recall key that you want to clear.
 
 ### Delete
 

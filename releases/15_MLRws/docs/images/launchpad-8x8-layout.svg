@@ -1,0 +1,308 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1170 560" shape-rendering="crispEdges">
+  <title>MLRws Launchpad Mini MK3 8x8 layout</title>
+  <rect width="1170" height="560" fill="#0e0e14"/>
+  <style>
+    .t { font-family: Arial, Helvetica, sans-serif; font-size: 9px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+    .dk { fill: #ffffff; }
+    .lt { fill: #111111; }
+    .panel { font-family: Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 700; fill: #dddddd; text-anchor: middle; }
+    .cap { font-family: Arial, Helvetica, sans-serif; font-size: 10px; fill: #9aa4b2; text-anchor: middle; }
+    .leg { font-family: Arial, Helvetica, sans-serif; font-size: 10px; fill: #c7c7cf; text-anchor: start; dominant-baseline: middle; }
+    .head { font-family: Arial, Helvetica, sans-serif; font-size: 19px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+  </style>
+
+  <text x="585" y="24" class="head">MLRws — Launchpad Mini MK3</text>
+  <text x="585" y="42" class="cap">The 8 round buttons above mirror the top row · the 8 right-hand buttons mirror row 7</text>
+
+  <!-- ================= TRACK ================= -->
+  <g>
+    <text x="172" y="70" class="panel">TRACK</text>
+
+    <!-- top round buttons -->
+    <circle cx="38" cy="88" r="12" fill="#1E50FE"/>
+    <circle cx="76" cy="88" r="12" fill="#24386E"/>
+    <circle cx="114" cy="88" r="12" fill="#24386E"/>
+    <circle cx="152" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="190" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="228" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="266" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="304" cy="88" r="12" fill="#5A5A68"/>
+
+    <!-- row 0 -->
+    <rect x="20" y="106" width="36" height="36" rx="4" fill="#1E50FE"/><text x="38" y="124" class="t dk">TRACK</text>
+    <rect x="58" y="106" width="36" height="36" rx="4" fill="#24386E"/><text x="76" y="124" class="t dk">CUT</text>
+    <rect x="96" y="106" width="36" height="36" rx="4" fill="#24386E"/><text x="114" y="124" class="t dk">SCN</text>
+    <rect x="134" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="152" y="124" class="t dk">P1</text>
+    <rect x="172" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="190" y="124" class="t dk">P2</text>
+    <rect x="210" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="228" y="124" class="t dk">P3</text>
+    <rect x="248" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="266" y="124" class="t dk">P4</text>
+    <rect x="286" y="106" width="36" height="36" rx="4" fill="#5A5A68"/><text x="304" y="124" class="t dk">ALT</text>
+
+    <!-- row 1: tracks -->
+    <rect x="20" y="144" width="36" height="36" rx="4" fill="#1E50FE"/><text x="38" y="162" class="t dk">T1</text>
+    <rect x="58" y="144" width="36" height="36" rx="4" fill="#00BEFE"/><text x="76" y="162" class="t lt">T2</text>
+    <rect x="96" y="144" width="36" height="36" rx="4" fill="#00E646"/><text x="114" y="162" class="t lt">T3</text>
+    <rect x="134" y="144" width="36" height="36" rx="4" fill="#FEC800"/><text x="152" y="162" class="t lt">T4</text>
+    <rect x="172" y="144" width="36" height="36" rx="4" fill="#FE6E00"/><text x="190" y="162" class="t lt">T5</text>
+    <rect x="210" y="144" width="36" height="36" rx="4" fill="#FE1EAA"/><text x="228" y="162" class="t dk">T6</text>
+    <rect x="248" y="144" width="36" height="36" rx="4" fill="#1A1A24"/>
+    <rect x="286" y="144" width="36" height="36" rx="4" fill="#1A1A24"/>
+
+    <!-- row 2 -->
+    <rect x="20" y="182" width="36" height="36" rx="4" fill="#FE1E14"/><text x="38" y="200" class="t dk">ARM</text>
+    <rect x="58" y="182" width="36" height="36" rx="4" fill="#FE6EA0"/><text x="76" y="200" class="t lt">IN1</text>
+    <rect x="96" y="182" width="36" height="36" rx="4" fill="#FE6EA0"/><text x="114" y="200" class="t lt">IN2</text>
+    <rect x="134" y="182" width="36" height="36" rx="4" fill="#FFFFFF"/><text x="152" y="200" class="t lt">CPY</text>
+    <rect x="172" y="182" width="36" height="36" rx="4" fill="#FE1E14"/><text x="190" y="200" class="t dk">CLR</text>
+    <rect x="210" y="182" width="36" height="36" rx="4" fill="#1A1A24"/>
+    <rect x="248" y="182" width="36" height="36" rx="4" fill="#1A1A24"/>
+    <rect x="286" y="182" width="36" height="36" rx="4" fill="#1A1A24"/>
+
+    <!-- row 3 -->
+    <rect x="20" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="38" y="238" class="t lt">+3</text>
+    <rect x="58" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="76" y="238" class="t lt">UNI</text>
+    <rect x="96" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="114" y="238" class="t lt">-6</text>
+    <rect x="134" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="152" y="238" class="t lt">-12</text>
+    <rect x="172" y="220" width="36" height="36" rx="4" fill="#FEC800"/><text x="190" y="238" class="t lt">MUTE</text>
+    <rect x="210" y="220" width="36" height="36" rx="4" fill="#1A1A24"/>
+    <rect x="248" y="220" width="36" height="36" rx="4" fill="#1A1A24"/>
+    <rect x="286" y="220" width="36" height="36" rx="4" fill="#1A1A24"/>
+
+    <!-- row 4 -->
+    <rect x="20" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="38" y="276" class="t lt">1/4</text>
+    <rect x="58" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="76" y="276" class="t lt">1/2</text>
+    <rect x="96" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="114" y="276" class="t lt">2/3</text>
+    <rect x="134" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="152" y="276" class="t lt">1x</text>
+    <rect x="172" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="190" y="276" class="t lt">3/2</text>
+    <rect x="210" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="228" y="276" class="t lt">2x</text>
+    <rect x="248" y="258" width="36" height="36" rx="4" fill="#00BEFE"/><text x="266" y="276" class="t lt">4x</text>
+    <rect x="286" y="258" width="36" height="36" rx="4" fill="#1E50FE"/><text x="304" y="276" class="t dk">REV</text>
+
+    <!-- row 5 -->
+    <rect x="20" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="38" y="314" class="t lt">P-L</text>
+    <rect x="58" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="76" y="314" class="t lt">L2</text>
+    <rect x="96" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="114" y="314" class="t lt">L1</text>
+    <rect x="134" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="152" y="314" class="t lt">C</text>
+    <rect x="172" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="190" y="314" class="t lt">R1</text>
+    <rect x="210" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="228" y="314" class="t lt">R2</text>
+    <rect x="248" y="296" width="36" height="36" rx="4" fill="#00DCAA"/><text x="266" y="314" class="t lt">P-R</text>
+    <rect x="286" y="296" width="36" height="36" rx="4" fill="#FFFFFF"/><text x="304" y="314" class="t lt">FLIP</text>
+
+    <!-- row 6 -->
+    <rect x="20" y="334" width="36" height="36" rx="4" fill="#6E32FE"/><text x="38" y="352" class="t dk">250</text>
+    <rect x="58" y="334" width="36" height="36" rx="4" fill="#6E32FE"/><text x="76" y="352" class="t dk">600</text>
+    <rect x="96" y="334" width="36" height="36" rx="4" fill="#6E32FE"/><text x="114" y="352" class="t dk">1.5k</text>
+    <rect x="134" y="334" width="36" height="36" rx="4" fill="#6E32FE"/><text x="152" y="352" class="t dk">4k</text>
+    <rect x="172" y="334" width="36" height="36" rx="4" fill="#6E32FE"/><text x="190" y="352" class="t dk">OPEN</text>
+    <rect x="210" y="334" width="36" height="36" rx="4" fill="#FE1EAA"/><text x="228" y="352" class="t dk">GATE</text>
+    <rect x="248" y="334" width="36" height="36" rx="4" fill="#00E646"/><text x="266" y="352" class="t lt">PLAY</text>
+    <rect x="286" y="334" width="36" height="36" rx="4" fill="#FE6E00"/><text x="304" y="352" class="t lt">GRP</text>
+
+    <!-- row 7 scrub strip -->
+    <rect x="20" y="372" width="36" height="36" rx="4" fill="#1E50FE"/><text x="38" y="390" class="t dk">CUT</text>
+    <rect x="58" y="372" width="36" height="36" rx="4" fill="#142E8C"/>
+    <rect x="96" y="372" width="36" height="36" rx="4" fill="#142E8C"/>
+    <rect x="134" y="372" width="36" height="36" rx="4" fill="#FFFFFF"/><text x="152" y="390" class="t lt">●</text>
+    <rect x="172" y="372" width="36" height="36" rx="4" fill="#1E50FE"/>
+    <rect x="210" y="372" width="36" height="36" rx="4" fill="#1E50FE"/>
+    <rect x="248" y="372" width="36" height="36" rx="4" fill="#1E50FE"/>
+    <rect x="286" y="372" width="36" height="36" rx="4" fill="#1E50FE"/>
+
+    <!-- right column mirrors row 7 -->
+    <circle cx="334" cy="124" r="13" fill="#1E50FE"/>
+    <circle cx="334" cy="162" r="13" fill="#142E8C"/>
+    <circle cx="334" cy="200" r="13" fill="#142E8C"/>
+    <circle cx="334" cy="238" r="13" fill="#FFFFFF"/>
+    <circle cx="334" cy="276" r="13" fill="#1E50FE"/>
+    <circle cx="334" cy="314" r="13" fill="#1E50FE"/>
+    <circle cx="334" cy="352" r="13" fill="#1E50FE"/>
+    <circle cx="334" cy="390" r="13" fill="#1E50FE"/>
+
+    <text x="172" y="428" class="cap">one selected track · row 7 = scrub / loop / playhead / direction</text>
+  </g>
+
+  <!-- ================= CUT ================= -->
+  <g>
+    <text x="572" y="70" class="panel">CUT</text>
+
+    <circle cx="438" cy="88" r="12" fill="#24386E"/>
+    <circle cx="476" cy="88" r="12" fill="#00E646"/>
+    <circle cx="514" cy="88" r="12" fill="#24386E"/>
+    <circle cx="552" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="590" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="628" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="666" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="704" cy="88" r="12" fill="#5A5A68"/>
+
+    <rect x="420" y="106" width="36" height="36" rx="4" fill="#24386E"/><text x="438" y="124" class="t dk">TRK</text>
+    <rect x="458" y="106" width="36" height="36" rx="4" fill="#00E646"/><text x="476" y="124" class="t lt">CUT</text>
+    <rect x="496" y="106" width="36" height="36" rx="4" fill="#24386E"/><text x="514" y="124" class="t dk">SCN</text>
+    <rect x="534" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="552" y="124" class="t dk">P1</text>
+    <rect x="572" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="590" y="124" class="t dk">P2</text>
+    <rect x="610" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="628" y="124" class="t dk">P3</text>
+    <rect x="648" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="666" y="124" class="t dk">P4</text>
+    <rect x="686" y="106" width="36" height="36" rx="4" fill="#5A5A68"/><text x="704" y="124" class="t dk">ALT</text>
+
+    <!-- six track rows -->
+    <rect x="420" y="144" width="304" height="36" rx="4" fill="#1E50FE"/><text x="438" y="162" class="t dk">T1</text>
+    <rect x="420" y="182" width="304" height="36" rx="4" fill="#00BEFE"/><text x="438" y="200" class="t lt">T2</text>
+    <rect x="420" y="220" width="304" height="36" rx="4" fill="#00E646"/><text x="438" y="238" class="t lt">T3</text>
+    <rect x="420" y="258" width="304" height="36" rx="4" fill="#FEC800"/><text x="438" y="276" class="t lt">T4</text>
+    <rect x="420" y="296" width="304" height="36" rx="4" fill="#FE6E00"/><text x="438" y="314" class="t lt">T5</text>
+    <rect x="420" y="334" width="304" height="36" rx="4" fill="#FE1EAA"/><text x="438" y="352" class="t dk">T6</text>
+
+    <!-- eight cutting positions per track row -->
+    <g stroke="#0e0e14" stroke-width="2">
+      <line x1="458" y1="144" x2="458" y2="370"/>
+      <line x1="496" y1="144" x2="496" y2="370"/>
+      <line x1="534" y1="144" x2="534" y2="370"/>
+      <line x1="572" y1="144" x2="572" y2="370"/>
+      <line x1="610" y1="144" x2="610" y2="370"/>
+      <line x1="648" y1="144" x2="648" y2="370"/>
+      <line x1="686" y1="144" x2="686" y2="370"/>
+    </g>
+
+    <!-- row 7 master -->
+    <rect x="420" y="372" width="304" height="36" rx="4" fill="#FFFFFF"/><text x="438" y="390" class="t lt">MASTER</text>
+
+    <!-- right column mirrors row 7 -->
+    <circle cx="734" cy="124" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="162" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="200" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="238" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="276" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="314" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="352" r="13" fill="#FFFFFF"/>
+    <circle cx="734" cy="390" r="13" fill="#FFFFFF"/>
+
+    <text x="572" y="428" class="cap">six track rows · tap to cut · hold two keys to loop · bottom row = master</text>
+  </g>
+
+  <!-- ================= RECALLS ================= -->
+  <g>
+    <text x="972" y="70" class="panel">RECALLS</text>
+
+    <circle cx="838" cy="88" r="12" fill="#24386E"/>
+    <circle cx="876" cy="88" r="12" fill="#24386E"/>
+    <circle cx="914" cy="88" r="12" fill="#FFFFFF"/>
+    <circle cx="952" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="990" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="1028" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="1066" cy="88" r="12" fill="#B43CFE"/>
+    <circle cx="1104" cy="88" r="12" fill="#5A5A68"/>
+
+    <rect x="820" y="106" width="36" height="36" rx="4" fill="#24386E"/><text x="838" y="124" class="t dk">TRK</text>
+    <rect x="858" y="106" width="36" height="36" rx="4" fill="#24386E"/><text x="876" y="124" class="t dk">CUT</text>
+    <rect x="896" y="106" width="36" height="36" rx="4" fill="#FFFFFF"/><text x="914" y="124" class="t lt">RCL</text>
+    <rect x="934" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="952" y="124" class="t dk">P1</text>
+    <rect x="972" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="990" y="124" class="t dk">P2</text>
+    <rect x="1010" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="1028" y="124" class="t dk">P3</text>
+    <rect x="1048" y="106" width="36" height="36" rx="4" fill="#B43CFE"/><text x="1066" y="124" class="t dk">P4</text>
+    <rect x="1086" y="106" width="36" height="36" rx="4" fill="#5A5A68"/><text x="1104" y="124" class="t dk">ALT</text>
+
+    <!-- recalls, vertical -->
+    <rect x="820" y="144" width="36" height="36" rx="4" fill="#FE6EA0"/><text x="838" y="162" class="t lt">R1</text>
+    <rect x="820" y="182" width="36" height="36" rx="4" fill="#FFFFFF"/><text x="838" y="200" class="t lt">R2</text>
+    <rect x="820" y="220" width="36" height="36" rx="4" fill="#FE6EA0"/><text x="838" y="238" class="t lt">R3</text>
+    <rect x="820" y="258" width="36" height="36" rx="4" fill="#5A5A68"/><text x="838" y="276" class="t dk">R4</text>
+    <rect x="820" y="296" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="820" y="334" width="36" height="36" rx="4" fill="#15151d"/>
+
+    <!-- six track overview columns: T1..T6 = cols 1..6 -->
+    <!-- T1: playing, unity level -->
+    <rect x="858" y="144" width="36" height="36" rx="4" fill="#00E646"/><text x="876" y="162" class="t lt">T1</text>
+    <rect x="858" y="182" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="858" y="220" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="858" y="258" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="858" y="296" width="36" height="36" rx="4" fill="#FEC800"/>
+    <rect x="858" y="334" width="36" height="36" rx="4" fill="#FEC800"/>
+    <!-- T2: playing + gate -->
+    <rect x="896" y="144" width="36" height="36" rx="4" fill="#00E646"/><text x="914" y="162" class="t lt">T2</text>
+    <rect x="896" y="182" width="36" height="36" rx="4" fill="#FE1EAA"/>
+    <rect x="896" y="220" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="896" y="258" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="896" y="296" width="36" height="36" rx="4" fill="#FEC800"/>
+    <rect x="896" y="334" width="36" height="36" rx="4" fill="#FEC800"/>
+    <!-- T3: reverse, -6 dB -->
+    <rect x="934" y="144" width="36" height="36" rx="4" fill="#15151d"/><text x="952" y="162" class="t dk">T3</text>
+    <rect x="934" y="182" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="934" y="220" width="36" height="36" rx="4" fill="#1E50FE"/>
+    <rect x="934" y="258" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="934" y="296" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="934" y="334" width="36" height="36" rx="4" fill="#FEC800"/>
+    <!-- T4: playing, mute -->
+    <rect x="972" y="144" width="36" height="36" rx="4" fill="#00E646"/><text x="990" y="162" class="t lt">T4</text>
+    <rect x="972" y="182" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="972" y="220" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="972" y="258" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="972" y="296" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="972" y="334" width="36" height="36" rx="4" fill="#15151d"/>
+    <!-- T5: gate + reverse, -12 dB -->
+    <rect x="1010" y="144" width="36" height="36" rx="4" fill="#15151d"/><text x="1028" y="162" class="t dk">T5</text>
+    <rect x="1010" y="182" width="36" height="36" rx="4" fill="#FE1EAA"/>
+    <rect x="1010" y="220" width="36" height="36" rx="4" fill="#1E50FE"/>
+    <rect x="1010" y="258" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1010" y="296" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1010" y="334" width="36" height="36" rx="4" fill="#8A6B00"/>
+    <!-- T6: playing, +3 dB -->
+    <rect x="1048" y="144" width="36" height="36" rx="4" fill="#00E646"/><text x="1066" y="162" class="t lt">T6</text>
+    <rect x="1048" y="182" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1048" y="220" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1048" y="258" width="36" height="36" rx="4" fill="#FEC800"/>
+    <rect x="1048" y="296" width="36" height="36" rx="4" fill="#FEC800"/>
+    <rect x="1048" y="334" width="36" height="36" rx="4" fill="#FEC800"/>
+
+    <!-- col 7 free -->
+    <rect x="1086" y="144" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1086" y="182" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1086" y="220" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1086" y="258" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1086" y="296" width="36" height="36" rx="4" fill="#15151d"/>
+    <rect x="1086" y="334" width="36" height="36" rx="4" fill="#15151d"/>
+
+    <!-- row 7 master -->
+    <rect x="820" y="372" width="304" height="36" rx="4" fill="#FFFFFF"/><text x="838" y="390" class="t lt">MASTER</text>
+
+    <!-- right column mirrors row 7 -->
+    <circle cx="1134" cy="124" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="162" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="200" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="238" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="276" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="314" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="352" r="13" fill="#FFFFFF"/>
+    <circle cx="1134" cy="390" r="13" fill="#FFFFFF"/>
+
+    <text x="972" y="428" class="cap">R1–R4 vertical · live track overview · tap = play/stop · ALT = gate</text>
+  </g>
+
+  <!-- legend -->
+  <g>
+    <text x="20" y="456" class="leg">Selection &amp; actions</text>
+    <rect x="150" y="448" width="14" height="14" fill="#FFFFFF"/><text x="170" y="455" class="leg">white · selection / RECALLS page</text>
+    <rect x="330" y="448" width="14" height="14" fill="#5A5A68"/><text x="350" y="455" class="leg">grey · empty</text>
+    <rect x="450" y="448" width="14" height="14" fill="#24386E"/><text x="470" y="455" class="leg">blue-grey · inactive</text>
+    <rect x="600" y="448" width="14" height="14" fill="#FE1E14"/><text x="620" y="455" class="leg">red · record / clear / ALT</text>
+    <rect x="790" y="448" width="14" height="14" fill="#FE6E00"/><text x="810" y="455" class="leg">orange · armed / group</text>
+    <rect x="960" y="448" width="14" height="14" fill="#FE1EAA"/><text x="980" y="455" class="leg">magenta · gate</text>
+
+    <text x="20" y="486" class="leg">Editing</text>
+    <rect x="150" y="478" width="14" height="14" fill="#FEC800"/><text x="170" y="485" class="leg">amber · level</text>
+    <rect x="290" y="478" width="14" height="14" fill="#00BEFE"/><text x="310" y="485" class="leg">cyan · speed</text>
+    <rect x="410" y="478" width="14" height="14" fill="#00DCAA"/><text x="430" y="485" class="leg">teal · pan</text>
+    <rect x="520" y="478" width="14" height="14" fill="#1E50FE"/><text x="540" y="485" class="leg">blue · reverse</text>
+    <rect x="660" y="478" width="14" height="14" fill="#6E32FE"/><text x="680" y="485" class="leg">indigo · filter</text>
+    <rect x="795" y="478" width="14" height="14" fill="#00E646"/><text x="815" y="485" class="leg">green · play</text>
+    <rect x="920" y="478" width="14" height="14" fill="#B43CFE"/><text x="940" y="485" class="leg">violet · patterns</text>
+    <rect x="1060" y="478" width="14" height="14" fill="#FE6EA0"/><text x="1080" y="485" class="leg">pink · recalls</text>
+
+    <text x="20" y="516" class="leg">Tracks</text>
+    <rect x="150" y="508" width="14" height="14" fill="#1E50FE"/><text x="170" y="515" class="leg">1 blue</text>
+    <rect x="250" y="508" width="14" height="14" fill="#00BEFE"/><text x="270" y="515" class="leg">2 cyan</text>
+    <rect x="350" y="508" width="14" height="14" fill="#00E646"/><text x="370" y="515" class="leg">3 green</text>
+    <rect x="450" y="508" width="14" height="14" fill="#FEC800"/><text x="470" y="515" class="leg">4 amber</text>
+    <rect x="560" y="508" width="14" height="14" fill="#FE6E00"/><text x="580" y="515" class="leg">5 orange</text>
+    <rect x="670" y="508" width="14" height="14" fill="#FE1EAA"/><text x="690" y="515" class="leg">6 magenta</text>
+    <text x="820" y="515" class="leg">TRACK row 7: trail behind the playhead shows direction</text>
+  </g>
+</svg>

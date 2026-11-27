@@ -9,19 +9,20 @@
  *   REC (col 0, 16-wide): per-track speed, reverse, volume, record arm
  *   TRACK (col 0, 8x8): selected track's arm/input/level/speed/pan/filter/play
  *   CUT (col 1): playhead cutting, loop-a-section
- *   SCENES (col 2, 8x8): patterns 1-4 and recalls 1-4
+ *   RECALLS (col 2, 8x8): recalls 1-4 and a live track overview
  *
- * Row 0 layout (16-wide grid; 8x8 uses TRACK / CUT / SCENES and drops
+ * Row 0 layout (16-wide grid; 8x8 uses TRACK / CUT / RECALLS and drops
  * the top-row recall block):
  *   Col 0     = REC page (TRACK on 8x8)
  *   Col 1     = CUT page
- *   Col 2     = SCENES page (8x8 only)
+ *   Col 2     = RECALLS page (8x8 only)
  *   Cols 4–7  = Pattern 1–4 (8x8: cols 3–6)
  *   Cols 9–12 = Recall 1–4 (instant snapshot slots, 16-wide only)
  *   Col 14    = ALT modifier (8x8: col 7)
  *
  * The compact TRACK page edits one selected track at a time; the compact
- * SCENES page carries patterns 1–4 and recalls 1–4 on its first row.
+ * The RECALLS page holds R1-R4 vertically, with a live six-track overview
+ * to their right; patterns remain on the shared top row.
  *
  * Recording: hold col 0 (or col 1 on 16-wide, to select input
  *   channel 2) on a track row + switch up/down.
@@ -137,7 +138,7 @@ volatile uint32_t mlr_perf_cmd_ack = 0;
 /* ------------------------------------------------------------------ */
 #define PAGE_REC  0
 #define PAGE_CUT  1
-#define PAGE_SCENES 2  /* compact grids only */
+#define PAGE_RECALLS 2  /* compact grids only */
 
 enum class Mode {
 	HostMLR,          /* USB host, grid connected directly */
@@ -745,7 +746,7 @@ public:
 				page_switched = true;
 			}
 			else if (small_grid_ && col == 2) {
-				go_to_page(PAGE_SCENES);
+				go_to_page(PAGE_RECALLS);
 				page_switched = true;
 			}
 		}
@@ -764,7 +765,7 @@ public:
 			if (small_grid_) {
 				if (play_page == PAGE_REC) {
 					process_compact_track_page();
-				} else if (play_page == PAGE_SCENES) {
+				} else if (play_page == PAGE_RECALLS) {
 					process_compact_scene_page();
 				} else {
 					pan_mode_track_ = -1;
@@ -3565,7 +3566,7 @@ private:
 	}
 
 	/* ================================================================ */
-	/* Compact (8x8) UI: selected-track TRACK page and SCENES page      */
+	/* Compact (8x8) UI: selected-track TRACK page and RECALLS page   */
 	/* ================================================================ */
 
 	/* Page changes are the same for wide and compact grids. Leaving CUT
@@ -3667,7 +3668,10 @@ private:
 			mlr_recall_undo_and_record();
 			note_settings_changed();
 		} else if (!mlr_recalls[r].has_data) {
-			mlr_recall_arm(r);
+			/* one-tap capture of the current state; do not activate it */
+			mlr_recall_snapshot(r);
+			mlr_recall_active = -1;
+			mlr_scene_save_start();
 		} else {
 			/* has data: recall it */
 			mlr_recall_exec_and_record(r);
@@ -4110,18 +4114,31 @@ private:
 		}
 	}
 
-	/* SCENES page (compact only): patterns 1-4 on row 1 cols 0-3,
-	 * recalls 1-4 on row 1 cols 4-7. Lower rows stay free for the
-	 * dedicated CV keyboard planned for a later pass. */
+	/* RECALLS page (compact only): R1-R4 vertically in col 0; cols 1-6 are
+	 * a live track overview. Tap a track column to play/stop it, ALT + tap
+	 * toggles gate mode. Patterns stay on the shared top row. */
 	void __not_in_flash("process_compact_scene_page") process_compact_scene_page()
 	{
 		if (!grid.keyDown()) return;
-		if (grid.lastY() != 1) return;
 		int x = grid.lastX();
-		if (x <= 3)
-			handle_pattern_key(x);
-		else
-			handle_recall_key(x - 4);
+		int y = grid.lastY();
+		if (x < 0 || x > 7 || y < 1 || y > 6) return;
+
+		if (x == 0) {
+			if (y <= MLR_NUM_RECALLS)
+				handle_recall_key(y - 1);
+			return;
+		}
+
+		if (x >= 1 && x <= MLR_NUM_TRACKS) {
+			int track = x - 1;
+			if (delete_action_held()) {
+				set_gate_mode(track, !mlr_gate_mode[track]);
+				note_settings_changed();
+			} else {
+				group_play_toggle(track);
+			}
+		}
 	}
 
 	/* ================================================================ */
@@ -4213,8 +4230,8 @@ private:
 				play_page == PAGE_REC ? 15 : 5);
 			grid.frameLedColorUnchecked(1, 0, GridColor::Green,
 				play_page == PAGE_CUT ? 15 : 5);
-			grid.frameLedColorUnchecked(2, 0, GridColor::Violet,
-				play_page == PAGE_SCENES ? 15 : 5);
+			grid.frameLedColorUnchecked(2, 0, GridColor::White,
+				play_page == PAGE_RECALLS ? 15 : 5);
 		} else {
 			grid.frameLedUnchecked(0, 0, play_page == PAGE_REC ? 15 : 4);
 			grid.frameLedUnchecked(1, 0, play_page == PAGE_CUT ? 15 : 4);
@@ -4560,11 +4577,11 @@ private:
 	}
 
 	/* ================================================================ */
-	/* Grid display: compact (8x8) SCENES page                         */
+	/* Grid display: compact (8x8) RECALLS page                        */
 	/* ================================================================ */
 
 	void __in_flash("mlr_grid_pages") __attribute__((noinline))
-	update_grid_page_scenes_slice(uint8_t phase)
+	update_grid_page_recalls_slice(uint8_t phase)
 	{
 		if (!grid.ready()) return;
 		if (phase == 0) {
@@ -4577,13 +4594,49 @@ private:
 			grid.submitFrame();
 			return;
 		}
-		if (phase == 1) {
-			for (int p = 0; p < MLR_NUM_PATTERNS; p++)
-				grid.frameLedColorUnchecked(p, 1, pattern_led_color(p),
-					pattern_led_level(p));
-			for (int r = 0; r < MLR_NUM_RECALLS; r++)
-				grid.frameLedColorUnchecked(r + 4, 1, recall_led_color(r),
-					recall_led_level(r));
+
+		int row = (int)phase;
+
+		/* col 0: recalls 1-4 */
+		if (row <= MLR_NUM_RECALLS)
+			grid.frameLedColorUnchecked(0, row, recall_led_color(row - 1),
+				recall_led_level(row - 1));
+
+		/* cols 1-6: live track overview */
+		for (int x = 1; x <= MLR_NUM_TRACKS; x++) {
+			int t = x - 1;
+			if (row == 1) {
+				uint8_t b;
+				GridColor c = GridColor::Green;
+				if (mlr_tracks[t].playing)
+					b = 15;
+				else if (track_gate_paused(t))
+					b = 4;
+				else if (mlr_tracks[t].has_content)
+					b = 2;
+				else {
+					c = GridColor::Grey;
+					b = 1;
+				}
+				grid.frameLedColorUnchecked(x, row, c, b);
+			} else if (row == 2) {
+				grid.frameLedColorUnchecked(x, row, GridColor::Magenta,
+					mlr_gate_mode[t] ? 12 : 1);
+			} else if (row == 3) {
+				grid.frameLedColorUnchecked(x, row, GridColor::Blue,
+					mlr_tracks[t].reverse ? 12 : 1);
+			} else {
+				/* rows 4-6: coarse five-step level bar */
+				int slot = mlr_tracks[t].volume_slot;
+				if (slot >= MLR_NUM_VOL_SLOTS) slot = MLR_NUM_VOL_SLOTS - 1;
+				uint8_t lv = 0;
+				if (slot == 0) lv = 15;
+				else if (slot == 1 && row >= 5) lv = 15;
+				else if (slot == 2 && row >= 6) lv = 15;
+				else if (slot == 3 && row >= 6) lv = 6;
+				if (lv)
+					grid.frameLedColorUnchecked(x, row, GridColor::Amber, lv);
+			}
 		}
 	}
 
@@ -4922,8 +4975,8 @@ private:
 				update_grid_page_track_slice(phase);
 			else
 				update_grid_page_rec_slice(phase);
-		} else if (grid_redraw_page_ == PAGE_SCENES) {
-			update_grid_page_scenes_slice(phase);
+		} else if (grid_redraw_page_ == PAGE_RECALLS) {
+			update_grid_page_recalls_slice(phase);
 		} else {
 			update_grid_page_cut_slice(phase);
 		}

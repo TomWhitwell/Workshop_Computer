@@ -1,0 +1,208 @@
+# MLRws — Launchpad Mini MK3 quick guide
+
+This guide describes the dedicated 8×8 interface built for MLRws on the
+**Novation Launchpad Mini MK3**. It is separate from the main MLRws
+documentation and covers only the compact layout, its colours and its
+gestures. The 16-wide monome layout is unchanged; a monochrome 8×8 grid shows
+the same layout in brightness only.
+
+![Launchpad 8x8 layout](images/launchpad-8x8-layout.svg)
+
+## Physical mapping
+
+- The 8×8 pad grid maps 1:1 to the MLRws grid.
+- The **top pad row** is the shared page row. The **bottom pad row** is row 7.
+- The Launchpad's **8 round buttons above the grid** mirror the top pad row.
+- The **8 round buttons on the right** mirror row 7. On CUT and RECALLS this is
+  master volume; on TRACK it is a vertical copy of the scrub strip.
+- MLRws switches the Launchpad to Programmer mode automatically.
+
+## Colour language
+
+| Colour | Meaning |
+|---|---|
+| White | selection, COPY, FLIP, active recall, RECALLS page |
+| Grey | empty or unavailable |
+| Blue-grey | inactive navigation |
+| Red | recording, delete/CLEAR, errors, ALT |
+| Orange | armed capture, groups, track 5 |
+| Amber | track level, volume, track 4 |
+| Green | playback, CUT page, track 3 |
+| Teal | pan |
+| Cyan | speed, track 2 |
+| Blue | reverse, TRACK page, track 1 |
+| Indigo | filter |
+| Violet | patterns (idle/stopped) |
+| Magenta | gate, track 6 |
+| Pink | recalls, input selection |
+
+Track identity colours are used on CUT playheads/loops and on the TRACK
+track-select row:
+
+```text
+track 1 blue · track 2 cyan · track 3 green ·
+track 4 amber · track 5 orange · track 6 magenta
+```
+
+## Shared top row
+
+```text
+col 0     col 1     col 2     col 3   col 4   col 5   col 6   col 7
+TRACK     CUT       RECALLS   P1      P2      P3      P4      ALT
+blue      green     violet    violet  violet  violet  violet  red
+```
+
+- The active page is full brightness; inactive pages are dim blue-grey.
+- Patterns are violet when idle/stopped, orange when armed, red while
+  recording, and green while playing.
+- ALT is red while held. It is the delete/dissolve/reset modifier.
+
+## TRACK page
+
+TRACK edits one selected track at a time.
+
+```text
+row 1   T1      T2      T3      T4      T5      T6
+row 2   ARM     IN1     IN2     COPY    CLEAR
+row 3   +3 dB   unity   -6 dB   -12 dB  mute
+row 4   1/4x    1/2x    2/3x    1x      3/2x    2x      4x      REV
+row 5   pan L   2 left  1 left  centre  1 right 2 right pan R   FLIP
+row 6   250 Hz  600 Hz  1.5 kHz 4 kHz   open    GATE    PLAY    GROUP
+row 7   selected track's scrub strip
+```
+
+### Row 1 — track select
+
+- Selected + populated: full track colour.
+- Selected + empty: pulsing grey.
+- Unselected + populated: dim track colour.
+- Unselected + empty: dark grey.
+- Touching a CUT row also selects that track here.
+
+### Row 2 — record, copy, clear
+
+- **ARM** arms the selected track without changing its input.
+- **IN 1 / IN 2** choose the input and arm the selected track.
+- **COPY**: hold COPY, tap a populated source track, tap empty destination
+  tracks, then release. Sources show white, valid destinations blink white,
+  and occupied destinations show red. Invalid gestures flash COPY red.
+- **CLEAR**: hold CLEAR, then tap any populated track to delete its audio.
+  Populated tracks show red while CLEAR is held. The deleted track flashes red
+  and becomes a pulsing grey empty track. Deleting also removes the track from
+  any choke group.
+- `ALT + ARM` remains an alternative delete shortcut.
+
+### Row 3 — level
+
+Five fixed settings from loudest to mute. The current setting is bright amber;
+lower-volume keys to its right stay dim, and louder keys to its left are dark.
+
+### Row 4 — speed and reverse
+
+Seven speeds, with 1× at column 3. The selected speed is cyan. REV is blue when
+reverse is active.
+
+### Row 5 — pan
+
+Seven direct positions, shown in teal. FLIP swaps sides without changing the
+distance from centre. Recalls and CV may contain the wide grid's intermediate
+pan values; they play normally and display on the nearest compact position.
+
+### Row 6 — tone and transport
+
+- Five filter cutoffs, shown in indigo.
+- **GATE**: toggles gated playback for the selected track (magenta).
+- **PLAY**: toggles playback (green).
+- **GROUP**: hold GROUP and select two or more populated tracks on row 1 to
+  create a choke group (orange).
+
+### Row 7 — selected-track scrub strip
+
+This replaces the master-volume row on TRACK:
+
+- **Tap**: cut to that position and start/resume the track.
+- **Hold two or more keys**: set a loop.
+- **ALT + key**: stop the track or clear its loop.
+- Loop region: dim track colour.
+- Playhead: bright while sounding, dim while stopped or gate-paused.
+- Direction: a fading trail sits behind the playhead — left for forward,
+  right for reverse.
+- Empty track: the row acts as a CV/pulse keyboard.
+
+Master volume remains available from the Main knob and on CUT/RECALLS.
+
+## CUT page
+
+Six track rows, each in its own colour, with eight cutting positions per row.
+
+- **Tap** a row to cut and start the track.
+- **Hold two or more keys** on a row to define a loop.
+- **ALT + key** stops the track or clears its loop.
+- Empty track rows act as CV/pulse keyboards.
+- Row 7 is master volume.
+
+## RECALLS page
+
+```text
+col 0   col 1   col 2   col 3   col 4   col 5   col 6   col 7
+R1      T1      T2      T3      T4      T5      T6      (free)
+R2      live track overview columns
+R3
+R4
+rows 5-6 free
+row 7   master volume
+```
+
+Recalls are vertical in column 0:
+
+- Tap an **empty** recall to capture the current state immediately. It turns
+  pink.
+- Tap a **saved** recall to jump to that state. It turns white while active.
+- Tap the **active** recall to return to the state before the recall.
+- `ALT + recall` clears it.
+
+The six track columns show live state in each track's column: green for
+playing, magenta for gate mode, blue for reverse, and an amber level bar.
+Tap a column to play/stop that track; `ALT + tap` toggles its gate mode.
+
+Patterns are not duplicated on this page: P1–P4 remain on the shared top row,
+available on every page.
+
+## Grouping
+
+1. Hold **GROUP**.
+2. Tap two or more populated tracks on row 1.
+3. Release GROUP.
+
+Members pulse orange while selecting and flash orange on commit. A group is a
+choke voice: starting one member stops the playing sibling. `ALT + any member
+track` dissolves the group. Groups persist across power cycles.
+
+## Gate and play
+
+- **PLAY mode**: PLAY starts continuous looping playback.
+- **GATE mode**: the track sounds only while a CUT key is held, either on its
+  CUT row or on the TRACK scrub strip.
+- GATE is per track. Groups still choke normally.
+- Pressing PLAY while GATE is on turns gate mode off and stops the track.
+
+## Recording
+
+1. Select the track on row 1.
+2. Tap **IN 1** or **IN 2** (or ARM for automatic input selection).
+3. Move the front switch **Up or Down** to start recording.
+4. Return the switch to **Middle** to stop.
+
+With the switch already Up/Down and nothing armed, **hold ARM/IN** to
+quick-record. Pulse In 2 gates recording for an armed track. Recording is
+speed-linked up to 1× and writes to flash when it stops.
+
+## Copy and clear summary
+
+| Action | Gesture | Result |
+|---|---|---|
+| Copy | hold COPY + source + destinations | clones audio into empty tracks |
+| Clear | hold CLEAR + populated track | deletes that track's audio |
+| Delete shortcut | ALT + ARM/IN | deletes selected track |
+| Dissolve group | ALT + member track on row 1 | ungroups without deleting audio |
+| Stop/clear loop | ALT + cut key | playback/loop action only |
