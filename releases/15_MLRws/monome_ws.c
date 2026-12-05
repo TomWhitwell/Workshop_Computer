@@ -36,6 +36,12 @@ void mlr_perf_count_monome_ws_event_drop(void);
 monome_ws_state_t g_monome_ws;
 static uint64_t s_last_refresh_us = 0;
 
+/* 40h grids parse everything we send as 2-byte messages and can't resync.
+ * Track the parity of all bytes sent since connect so a 40h can be put back
+ * on a message boundary once it's identified (discovery queries and padded
+ * frames sent before that may have left it mid-message). */
+static uint8_t s_tx_parity = 0;
+
 static bool monome_ws_send_raw(const uint8_t *data, uint32_t len)
 {
 	if (!g_monome_ws.connected || g_monome_ws.cdc_idx < 0)
@@ -72,6 +78,31 @@ static bool monome_ws_send_raw(const uint8_t *data, uint32_t len)
 			return false;
 		tuh_cdc_write_flush((uint8_t)g_monome_ws.cdc_idx);
 	}
+	s_tx_parity ^= (uint8_t)(out_len & 1u);
+	return true;
+}
+
+/* Send exactly len bytes, no padding. Used for 40h grids: their 2-byte message
+ * parser has no resync, so the odd-length padded frames above (64 + 1 bytes)
+ * would shift every following message by one byte. */
+static bool monome_ws_send_unpadded(const uint8_t *data, uint32_t len)
+{
+	if (!g_monome_ws.connected || g_monome_ws.cdc_idx < 0 || len == 0)
+		return false;
+
+	if (g_monome_ws.transport == MONOME_WS_TRANSPORT_DEVICE) {
+		if (tud_cdc_n_write_available(g_monome_ws.device_cdc_itf) < len)
+			return false;
+		tud_cdc_n_write(g_monome_ws.device_cdc_itf, data, len);
+		tud_cdc_n_write_flush(g_monome_ws.device_cdc_itf);
+	} else {
+		if (tuh_cdc_write_available((uint8_t)g_monome_ws.cdc_idx) < len)
+			return false;
+		if (tuh_cdc_write((uint8_t)g_monome_ws.cdc_idx, data, len) != len)
+			return false;
+		tuh_cdc_write_flush((uint8_t)g_monome_ws.cdc_idx);
+	}
+	s_tx_parity ^= (uint8_t)(len & 1u);
 	return true;
 }
 
@@ -89,6 +120,7 @@ static void monome_ws_send(const uint8_t *data, uint32_t len)
 		tuh_cdc_write((uint8_t)g_monome_ws.cdc_idx, data, len);
 		tuh_cdc_write_flush((uint8_t)g_monome_ws.cdc_idx);
 	}
+	s_tx_parity ^= (uint8_t)(len & 1u);
 }
 
 static void event_push(const monome_ws_event_t *e)
@@ -150,6 +182,12 @@ static void set_grid_identity(uint8_t cols, uint8_t rows, monome_ws_protocol_t p
 		if (g_monome_ws.transport == MONOME_WS_TRANSPORT_HOST &&
 			(now_us - g_monome_ws.connect_time_us) < MONOME_WS_OUTPUT_SETTLE_US) {
 			first_refresh_us = g_monome_ws.connect_time_us + MONOME_WS_OUTPUT_SETTLE_US;
+		}
+		/* A 40h may be mid-message after the odd-length traffic sent before it was
+		 * identified: send one filler byte to put it back on a message boundary. */
+		if (protocol == MONOME_WS_PROTOCOL_40H && s_tx_parity) {
+			const uint8_t align = 0xFF;
+			monome_ws_send_unpadded(&align, 1);
 		}
 		memset(g_monome_ws.grid_led, 0xFF, sizeof(g_monome_ws.grid_led));
 		for (int q = 0; q < 4; q++)
@@ -372,6 +410,7 @@ void monome_ws_connect(int cdc_idx)
 	g_monome_ws.grid_frame_pending = false;
 	g_monome_ws.discovery_tick = 0;
 	g_monome_ws.connect_time_us = time_us_64();
+	s_tx_parity = 0;
 	g_monome_ws.force_refresh_until_us = 0;
 	g_monome_ws.next_force_refresh_us = 0;
 }
@@ -529,19 +568,22 @@ static void refresh_series_grid(void)
 
 static void refresh_40h_grid(void)
 {
+	/* 40h: 2-byte messages, sent unpadded (see monome_ws_send_unpadded). */
 	if (g_monome_ws.intensity_pending) {
 		uint8_t ibuf[2] = {0x30, g_monome_ws.grid_intensity};
-		monome_ws_send_raw(ibuf, sizeof(ibuf));
-		g_monome_ws.intensity_pending = false;
+		if (monome_ws_send_unpadded(ibuf, sizeof(ibuf)))
+			g_monome_ws.intensity_pending = false;
 	}
 
 	if (!g_monome_ws.grid_dirty[0]) return;
+	/* all 8 led-row messages in one 16-byte write */
+	uint8_t buf[16];
 	for (uint8_t y = 0; y < 8; y++) {
-		uint8_t buf[2] = {(uint8_t)(0x70 | (y & 0x07)), frame_row_mask(0, y)};
-		if (!monome_ws_send_raw(buf, sizeof(buf)))
-			return;
+		buf[y * 2] = (uint8_t)(0x70 | (y & 0x07));
+		buf[y * 2 + 1] = frame_row_mask(0, y);
 	}
-	g_monome_ws.grid_dirty[0] = false;
+	if (monome_ws_send_unpadded(buf, sizeof(buf)))
+		g_monome_ws.grid_dirty[0] = false;
 }
 
 void monome_ws_grid_refresh(void)
@@ -652,6 +694,15 @@ void monome_ws_rx_feed(const uint8_t *data, uint32_t len)
 		if (legacy_sniff_ready && data[i] == 0x10) {
 			g_monome_ws.rx_len = 0;
 			g_monome_ws.rx_expected = 0;
+			legacy_rx_consume_byte(data[i]);
+		} else if (legacy_sniff_ready && data[i] == 0x01 && i + 1 < len &&
+		           (data[i + 1] & 0x88) == 0) {
+			/* 40h key press: 0x01 then a packed x/y with both below 8. A mext id
+			 * reply (0x01 + ASCII) can't pass the x/y check, and mext grids have
+			 * answered discovery long before the sniff delay anyway. */
+			g_monome_ws.rx_len = 0;
+			g_monome_ws.rx_expected = 0;
+			set_grid_identity(8, 8, MONOME_WS_PROTOCOL_40H);
 			legacy_rx_consume_byte(data[i]);
 		} else if (g_monome_ws.protocol == MONOME_WS_PROTOCOL_SERIES || g_monome_ws.protocol == MONOME_WS_PROTOCOL_40H) {
 			legacy_rx_consume_byte(data[i]);
