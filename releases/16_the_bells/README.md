@@ -76,3 +76,14 @@ Some sound recordings are now on discord here: https://discord.com/channels/1210
 After playing part of a sequence and then stopping it, flipping the Z switch up to start it will continue from where it left off. To restart from the beginning (the descending scale) flip it down to the edit mode and release, and then it will reset.
 
 After editing and then playing the sequence, it will use the current knob positions. So for example if you chose pattern 12 (CCW) the tempo will be fast, and if you altered the clock divider it may use some jitter. Just move the knobs where you want them before pressing start so it does what you want. One slightly confusing thing is with the tempo/pattern knob - if you turn it full CCW to select pattern 1 then play, it will sound like it has frozen, but it's just moving at a VERY slow tempo (possibly down to 0.6 BPM!) Just whack up the tempo knob and restart to get it moving.
+
+
+**CREDITS**
+
+**Firmware**
+The firmware for this card was written with Claude (Anthropic), using Claude Code and ChatGPT (OpenAI). The card's concept, musical design and behaviour, and its testing on hardware, are by James Saunders.
+The methods are available for download and use from the Central Council of Church Bellringers [Method Library] (https://methods.cccbr.org.uk/)
+
+**Hardware & framework**
+Music Thing Modular Workshop System Computer and the ComputerCard library — Tom Whitwell / Music Thing Modular; ComputerCard by Chris Johnson. The whole card is built on this. (MIT-licensed, header-only.)
+Raspberry Pi Pico SDK / RP2040 — Raspberry Pi Ltd.
