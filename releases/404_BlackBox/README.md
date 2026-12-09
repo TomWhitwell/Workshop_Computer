@@ -57,3 +57,12 @@ To test the pulse outputs, unplug the oscillators from mixer channels 3 and 4, a
 **Pulse In 1 and 2**: clock, reset, trigger, reroll (shake something up) or sample-and-hold. On a grain or delay voice, trigger freezes the sound.
 
 **Z switch**: tap for a new patch, hold to mutate. Up is unused.
+
+**CREDITS**
+
+**Firmware**
+The firmware for this card was written with Claude (Anthropic), using Claude Code and ChatGPT (OpenAI). The card's concept, musical design and behaviour, and its testing on hardware, are by James Saunders.
+
+**Hardware & framework**
+Music Thing Modular Workshop System Computer and the ComputerCard library — Tom Whitwell / Music Thing Modular; ComputerCard by Chris Johnson. The whole card is built on this. (MIT-licensed, header-only.)
+Raspberry Pi Pico SDK / RP2040 — Raspberry Pi Ltd.
