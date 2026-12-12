@@ -3,7 +3,7 @@
 This card implements an emulator for the original gameboy (DMG), capable of running ROM images with relatively accurate sound emulation. It is based on the [peanut_gb.h](https://github.com/deltabeard/Peanut-GB) emulator of the CPU and video unit (as developed by deltabeard), combined with the [Blargg](https://slack.net/~ant/libs/audio.html#Gb_Snd_Emu) audio emulator, a cycle-accurate implementation of the audio processing unit ("APU"). 
 
 Features:
- - Can be used to run chiptune software such as LSDJ (works up to v8.5.1) and the Orca port for DMG
+ - Can be used to run chiptune software such as LSDJ (works up to the current version v9.4.2) and the Orca port for DMG
  - In general DMG cartridges up to 1MB and with up to 128KB battery RAM should work and run at full speed with 60fps (in my, admittedly limited, testing) 
  - ROMs and battery save RAM are stored on the card, so a card swap is more or less equivalent to a cartridge swap, which is neat!
  - Headless usage possible
@@ -46,19 +46,21 @@ Eject the virtual flash drive to finish the operation! At this point the worksho
 * (With a keyboard attached) ESC saves the content of battery RAM to the workshop computer card. The workshop computer SRAM has no battery (obviously), so if you don't do this the emulator's RAM contents will be lost on restart.
 
 ## Implementation
-This card runs the computer at 192 MHz. ROM images are stored in the QSPI flash. A copy of the battery RAM is also stored in flash and copied to SRAM on startup. Peanut_gb.h (V1.3.0) runs on core 1 and the Blargg sound APU emulation (V0.1.4) runs on core 0 together with the audio callback. Video output is off-loaded to DMA. Both peanut_gb.h and the Blargg library have been slightly modified for better performance on the workshop computer hardware, I did my best to document the changes.
+This card runs the computer at 192 MHz. ROM images are stored in the QSPI flash. A copy of the battery RAM is also stored in flash and copied to SRAM on startup. Peanut_gb.h (V1.3.0) runs on core 1 and the Blargg sound APU emulation (V0.2.0, with zombie mode needed for LSDJ) runs on core 0 together with the audio callback. Video output is off-loaded to DMA. Both peanut_gb.h and the Blargg library have been slightly modified for better performance on the workshop computer hardware, I did my best to document the changes.
 
-The cores exchange sound events through a FIFO channel using an exact audio timestamp. This makes the timing of the audio emulation more or less cycle-accurate and allows, for example, sample playback in LSDJ. Nevertheless, some limitations exist. Peanut_gb.h has a clear focus on speed above accuracy, which means audio timing is in some cases not 100% cycle-accurate. In addition, the Blargg sound library does not implement all of the gameboy APU [quirks](https://gbdev.gg8.se/wiki/articles/Gameboy_sound_hardware). The latest versions of LSDJ (v9.x.x) seem to depend on some of those quirks to implement envelopes and therefore will not work correctly (I didn't really investigate this up to now).
+The cores exchange sound events through a FIFO channel using an exact audio timestamp. This makes the timing of the audio emulation more or less cycle-accurate and allows, for example, sample playback in LSDJ. Nevertheless, some limitations exist. Peanut_gb.h has a clear focus on speed above accuracy, which means audio timing is in some cases not 100% cycle-accurate. I made some experimental modifications in order to improve the accuracy of the cycle count per video frame, which is important for audio timing.
+
+LLM disclaimer: I did not use AI to write any substantive portion of the code I developed for this project (no "vibe-coding"). I do use AI tools to assist me during development, including for debugging and more quickly understand APIs.   
 
 ## License
 This project is licensed under the GNU General Public License (GPL). Some individual components may be subject to their own licenses. See the LICENSE files in the project root and its subdirectories for details.
 
 ## Version and future
 V0.1 - initial version
+V0.2 - backport blargg Gb_Snd_Emu v0.2.0, which implements APU audio quirks needed for recent LSDJ versions
 
 Future work:
-- See if the audio quirks needed for recent LSDJ versions can be implemented
 - Allow bigger roms on 16MB cards
 - Rewrite the display driver to support interlacing, as this will give a little bit more CPU headroom in the emulation (not sure if needed).
 - USB video out over WebSerial (maybe)
-- I investigated GBC emulation using walnut_gbc.h but it seems not feasible on the RP2040, though I don't fully understand why. The main bottleneck seems to be QSPI flash speed and the XIP flash cache doesn't appear to help much.
+- I investigated GBC emulation using walnut_gbc.h but it seems not feasible on the RP2040, though I don't fully understand why. The main bottleneck seems to be QSPI flash speed and, the XIP flash cache doesn't appear to help much.
