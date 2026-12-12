@@ -6,16 +6,23 @@
  * Row 7 is a master-volume gradient bar (right-to-left fill).
  *
  * Pages (selected via row 0):
- *   REC (col 0): per-track speed, reverse, volume, record arm
+ *   REC (col 0, 16-wide): per-track speed, reverse, volume, record arm
+ *   TRACK (col 0, 8x8): selected track's arm/input/level/speed/pan/filter/play
  *   CUT (col 1): playhead cutting, loop-a-section
+ *   RECALLS (col 2, 8x8): recalls 1-4 and a live track overview
  *
- * Row 0 layout (16-wide grid; 8x8 collapses Cols 4–7 → 3–6 and
- * Col 14 → Col 7, and omits the recall block):
- *   Col 0     = REC page
+ * Row 0 layout (16-wide grid; 8x8 uses TRACK / CUT / RECALLS and drops
+ * the top-row recall block):
+ *   Col 0     = REC page (TRACK on 8x8)
  *   Col 1     = CUT page
- *   Cols 4–7  = Pattern 1–4 (timed motion recorders)
+ *   Col 2     = RECALLS page (8x8 only)
+ *   Cols 4–7  = Pattern 1–4 (8x8: cols 3–6)
  *   Cols 9–12 = Recall 1–4 (instant snapshot slots, 16-wide only)
- *   Col 14    = ALT modifier
+ *   Col 14    = ALT modifier (8x8: col 7)
+ *
+ * The compact TRACK page edits one selected track at a time; the compact
+ * The RECALLS page holds R1-R4 vertically, with a live six-track overview
+ * to their right; patterns remain on the shared top row.
  *
  * Recording: hold col 0 (or col 1 on 16-wide, to select input
  *   channel 2) on a track row + switch up/down.
@@ -30,7 +37,7 @@
  */
 
 #include "ComputerCard.h"
-#include "MonomeGrid.h"
+#include "Grid.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include "hardware/vreg.h"
@@ -131,6 +138,7 @@ volatile uint32_t mlr_perf_cmd_ack = 0;
 /* ------------------------------------------------------------------ */
 #define PAGE_REC  0
 #define PAGE_CUT  1
+#define PAGE_RECALLS 2  /* compact grids only */
 
 enum class Mode {
 	HostMLR,          /* USB host, grid connected directly */
@@ -261,14 +269,14 @@ public:
 		switch (mode_) {
 		case Mode::HostMLR:
 			mlr_pan_enabled = true;  /* grid modes: outputs follow per-track pan */
-			monome_ws_init(MONOME_WS_TRANSPORT_HOST, 0);
+			grid.init_host();
 			break;
 		case Mode::DeviceMLR:
 			mlr_pan_enabled = true;
-			monome_ws_init(MONOME_WS_TRANSPORT_DEVICE, 0);
-			monome_ws_connect(0);  /* CDC already connected during detection */
+			grid.init_device();
+			grid.connect_device(0);  /* CDC already connected during detection */
 			if (detect_result.has_pending_byte) {
-				monome_ws_rx_feed(&detect_result.first_byte, 1);
+				grid.feed_device(&detect_result.first_byte, 1);
 			}
 			break;
 		case Mode::DeviceGridless:
@@ -398,7 +406,7 @@ public:
 			board_init();
 			tusb_init();
 			while (true) {
-				monome_ws_task();
+				s_card_->grid.task();
 				mlr_io_task();
 				service_panel_vu_leds_core1();
 				service_grid_redraw_core1();
@@ -414,10 +422,10 @@ public:
 					if (sample_mgr_wake_byte(peek)) {
 						run_sample_manager_until_disconnect(peek, false);
 					} else {
-						monome_ws_rx_feed(&peek, 1);
+						s_card_->grid.feed_device(&peek, 1);
 					}
 				}
-				monome_ws_task();
+				s_card_->grid.task();
 				mlr_io_task();
 				service_panel_vu_leds_core1();
 				service_grid_redraw_core1();
@@ -540,7 +548,9 @@ public:
 			grid.poll(GRID_POLL_MAX_EVENTS);
 			if (!mlr_flushing) {
 				process_delete_reset_hold();
-				process_bottom_master_control();
+				if (!small_grid_ || play_page != PAGE_REC)
+					process_bottom_master_control();
+				process_side_master_control();
 				process_extra_rows();
 			}
 			service_settings_autosave();
@@ -665,6 +675,11 @@ public:
 			if (copy_flash_samples_remaining_ == 0)
 				copy_flash_mask_ = 0;
 		}
+		if (!mlr_flushing && compact_mod_flash_samples_remaining_ > 0) {
+			compact_mod_flash_samples_remaining_--;
+			if (compact_mod_flash_samples_remaining_ == 0)
+				compact_mod_flash_mask_ = 0;
+		}
 		if (delete_reset_flash_samples_remaining_ > 0)
 			delete_reset_flash_samples_remaining_--;
 		PERF_UI_SECTION_END(1);
@@ -717,91 +732,22 @@ public:
 		bool page_switched = false;
 		if (run_ui_control && grid.keyDown() && grid.lastY() == 0) {
 			int col = grid.lastX();
-			bool alt_held = delete_action_held();
 			int pcs = pat_col_start();
 			if (col == 0) {
-				bool leaving_cut = (play_page == PAGE_CUT);
-				play_page = PAGE_REC;
+				go_to_page(PAGE_REC);
 				page_switched = true;
-				if (leaving_cut) {
-					/* Treat page navigation as releasing any held gated CUT voices,
-					 * but do not record navigation side effects into patterns. */
-					for (int t = 0; t < MLR_NUM_TRACKS; t++) {
-						if (mlr_gate_mode[t]) {
-							if (mlr_tracks[t].playing) {
-								mlr_stop_track(t);
-								if (mlr_tracks[t].loop_active)
-									mlr_clear_loop(t);
-							}
-							release_gated_choke_pauses(t);
-						}
-					}
-				}
 			}
 			else if (col >= pcs && col <= pcs + 3) {
-				/* pattern buttons */
-				int p = col - pcs;
-				if (alt_held) {
-					mlr_pattern_rec_stop(p);
-					mlr_pattern_play_stop(p);
-					mlr_pattern_clear(p);
-					mlr_scene_save_start();
-				} else if (mlr_patterns[p].state == MLR_PAT_RECORDING) {
-					/* stop recording, immediately start looping */
-					mlr_pattern_rec_stop(p);
-					if (mlr_patterns[p].count > 0) {
-						mlr_pattern_play_start(p);
-						mlr_scene_save_start();
-					}
-				} else if (mlr_patterns[p].state == MLR_PAT_ARMED) {
-					/* disarm */
-					mlr_pattern_rec_stop(p);
-				} else if (mlr_patterns[p].state == MLR_PAT_IDLE) {
-					mlr_pattern_arm(p);
-				} else if (mlr_patterns[p].state == MLR_PAT_PLAYING) {
-					replay_gate_mask_ = 0;
-					if (!live_gate_high_ && env_gate_high_)
-						release_cv2_envelope();
-					mlr_pattern_play_stop(p);
-				} else if (mlr_patterns[p].state == MLR_PAT_STOPPED) {
-					mlr_pattern_play_start(p);
-				}
+				handle_pattern_key(col - pcs);
 			} else if (!small_grid_ && col >= 9 && col <= 12) {
-				/* recall/scene buttons (16-wide only) */
-				int r = col - 9;
-				if (alt_held) {
-					mlr_recall_clear(r);
-					mlr_scene_save_start();
-				} else {
-					bool finalized_other = false;
-					for (int u = 0; u < MLR_NUM_RECALLS; u++) {
-						if (u == r || !mlr_recalls[u].recording) continue;
-						mlr_recall_rec_stop(u);
-						if (mlr_recalls[u].has_data)
-							finalized_other = true;
-					}
-					if (finalized_other)
-						mlr_scene_save_start();
-
-					if (mlr_recalls[r].recording) {
-						mlr_recall_rec_stop(r);
-						if (mlr_recalls[r].has_data)
-							mlr_scene_save_start();
-					} else if (mlr_recall_active == r) {
-						/* pressing active scene: undo to pre-recall state */
-						mlr_recall_undo_and_record();
-						note_settings_changed();
-					} else if (!mlr_recalls[r].has_data) {
-						mlr_recall_arm(r);
-					} else {
-						/* has data: recall it */
-						mlr_recall_exec_and_record(r);
-						note_settings_changed();
-					}
-				}
+				handle_recall_key(col - 9);
 			}
 			else if (col == 1) {
-				play_page = PAGE_CUT;
+				go_to_page(PAGE_CUT);
+				page_switched = true;
+			}
+			else if (small_grid_ && col == 2) {
+				go_to_page(PAGE_RECALLS);
 				page_switched = true;
 			}
 		}
@@ -810,29 +756,40 @@ public:
 		/* ---- page interaction (always active) ---- */
 		PERF_UI_SECTION_START(4);
 		if (run_ui_control && !mlr_flushing && !page_switched) {
-			if (grid.keyDown() && grid.lastY() >= 1 && grid.lastY() <= MLR_NUM_TRACKS) {
+			if (grid.keyDown() && grid.lastY() >= 1 && grid.lastY() <= MLR_NUM_TRACKS &&
+			    (!small_grid_ || play_page == PAGE_CUT)) {
 				last_touched_track_ = grid.lastY() - 1;  /* CV rotation/pan target */
 				/* Before this key's cut seeks, so the cut lands on the CV. */
 				service_cv_splice();
 				service_cv_pan();
 			}
-			if (play_page == PAGE_REC) {
+			if (small_grid_) {
+				if (play_page == PAGE_REC) {
+					process_compact_track_page();
+				} else if (play_page == PAGE_RECALLS) {
+					process_compact_scene_page();
+				} else {
+					pan_mode_track_ = -1;
+					lpf_hold_mask_ = 0;
+					process_page_cut();
+				}
+			} else if (play_page == PAGE_REC) {
 				process_pan_gesture();   /* both arm keys held: pan mode on that row */
 				process_lpf_hold();      /* reverse key: tap = reverse, hold = filter */
 				process_gate_hold();  /* REC play/stop/gate/group-dissolve */
 				if (!pan_gesture_consumed_)
 					process_copy_gesture();  /* REC arm/channel copy/paste gesture */
+				if (mlr_flushing) {
+					/* A copy gesture just committed; suppress any same-event
+					 * column-0 record/gate handling while flash copy owns I/O. */
+				} else {
+					process_page_rec();
+				}
 			} else {
 				pan_mode_track_ = -1;
 				lpf_hold_mask_ = 0;  /* left the REC page mid-hold: no toggle */
-			}
-			if (mlr_flushing) {
-				/* A copy gesture just committed; suppress any same-event
-				 * column-0 record/gate handling while flash copy owns I/O. */
-			} else if (play_page == PAGE_REC)
-				process_page_rec();
-			else
 				process_page_cut();
+			}
 		}
 		PERF_UI_SECTION_END(4);
 
@@ -857,6 +814,15 @@ public:
 						break;
 					}
 				}
+			}
+			if (!new_live_gate && small_grid_ && play_page == PAGE_REC) {
+				int sel = compact_selected_track();
+				int cs = cut_col_start();
+				int ce = cut_col_end();
+				uint16_t zone_mask = (uint16_t)(((1u << (ce - cs + 1)) - 1u) << cs);
+				if (track_outputs_enabled(sel) &&
+				    (grid.heldRowMask(7) & zone_mask))
+					new_live_gate = true;
 			}
 			if (!new_live_gate) {
 				for (int t = 0; t < MLR_NUM_TRACKS; t++) {
@@ -1031,6 +997,21 @@ public:
 				panel_vu_led_[4] = pulse1_led_latch_ ? 4095u : 0u;
 				pulse1_led_latch_ = false;
 				panel_vu_led_[5] = gate_high_ ? 4095u : 0u;
+
+				/* Compact TRACK input meter: selected track's record source. */
+				{
+					int meter_track = compact_selected_track();
+					bool use_in2 = (mlr_tracks[meter_track].recorded_channel & 0x01u) != 0;
+					int16_t raw_in = use_in2 ? (int16_t)AudioIn2() : (int16_t)AudioIn1();
+					int32_t mag = raw_in < 0 ? -raw_in : raw_in;
+					uint32_t v = (uint32_t)mag << 1;
+					if (v > 4095u) v = 4095u;
+					uint8_t lvl = (uint8_t)(v >> 8);
+					if (lvl > grid_render_input_level_)
+						grid_render_input_level_ = lvl;
+					else if (grid_render_input_level_ > 0)
+						grid_render_input_level_--;
+				}
 				__dmb();
 				panel_vu_led_pending_ = true;
 
@@ -1052,6 +1033,14 @@ public:
 					grid_render_rec_pos_ = (sw == Switch::Up || sw == Switch::Down);
 					grid_render_delete_held_ = delete_held();
 					grid_render_delete_action_held_ = delete_action_held();
+					grid_render_compact_track_ = compact_track_;
+					grid_render_compact_copy_active_ = compact_copy_active_;
+					grid_render_compact_copy_source_ = compact_copy_source_;
+					grid_render_compact_copy_targets_ = compact_copy_targets_;
+					grid_render_compact_copy_invalid_ = compact_copy_invalid_;
+					grid_render_compact_clear_active_ = compact_clear_active_;
+					grid_render_compact_group_active_ = compact_group_active_;
+					grid_render_compact_group_mask_ = compact_group_mask_;
 					grid_redraw_page_ = play_page;
 					grid_redraw_flushing_ = (mlr_flushing && mlr_copying);
 					__dmb();
@@ -1093,7 +1082,9 @@ private:
 		return static_cast<Switch>((raw > 1000) + (raw > 3000));
 	}
 
-	MonomeGrid grid;
+	/* Static so the MLRCard stack frame stays small enough for the audio
+	 * ISR; the grid state belongs to the card for its whole life anyway. */
+	inline static Grid grid;
 	uint32_t   led_counter;
 	uint32_t   pat_counter;
 	uint32_t   pattern_clock_ms_ = 0;
@@ -1121,6 +1112,28 @@ private:
 	bool       gate_entered[MLR_NUM_TRACKS] = {}; /* true once hold crossed threshold */
 	bool       small_grid_ = false;  /* true when connected grid is 8x8 or smaller */
 	bool       grid_size_latched_ = false;  /* true once grid size has been detected */
+	/* Compact (8x8) TRACK page: one selected track drives every parameter row. */
+	int8_t     compact_track_ = 0;
+	bool       compact_copy_active_ = false;
+	int8_t     compact_copy_source_ = -1;
+	uint8_t    compact_copy_targets_ = 0;
+	uint8_t    compact_copy_invalid_ = 0;
+	bool       compact_clear_active_ = false;
+	bool       compact_group_active_ = false;
+	uint8_t    compact_group_mask_ = 0;
+	uint8_t    compact_mod_flash_mask_ = 0;
+	uint32_t   compact_mod_flash_samples_remaining_ = 0;
+	GridColor  copy_flash_color_ = GridColor::White;
+	volatile int8_t  grid_render_compact_track_ = 0;
+	volatile bool    grid_render_compact_copy_active_ = false;
+	volatile int8_t  grid_render_compact_copy_source_ = -1;
+	volatile uint8_t grid_render_compact_copy_targets_ = 0;
+	volatile uint8_t grid_render_compact_copy_invalid_ = 0;
+	volatile bool    grid_render_compact_clear_active_ = false;
+	volatile bool    grid_render_compact_group_active_ = false;
+	volatile uint8_t grid_render_compact_group_mask_ = 0;
+	volatile uint8_t grid_render_input_level_ = 0;  /* 0..15 input meter */
+	uint8_t    pat_blink_ = 0;       /* pattern/recall LED blink counter */
 	volatile int8_t grid_redraw_phase_ = -1;  /* core 1 slices one grid redraw outside ProcessSample */
 	uint8_t    cv_pan_rr_ = 0;                   /* CV In 1: next target track to update */
 	volatile int    grid_redraw_page_ = PAGE_REC;
@@ -2091,7 +2104,7 @@ private:
 	 */
 	static constexpr uint8_t kTrackLed[MLR_NUM_TRACKS] = {0, 2, 4, 1, 3, 5};
 
-	void __not_in_flash("gridless") gridless_update_leds()
+	void __not_in_flash("gridless_leds") gridless_update_leds()
 	{
 		if (gl_active_track_ < 0 || gl_active_track_ >= MLR_NUM_TRACKS) {
 			for (int i = 0; i < 6; i++) LedBrightness(i, 0);
@@ -2396,6 +2409,27 @@ private:
 		master_knob_last_raw_ = master_knob_arm_raw_;
 		master_knob_takeover_armed_ = true;
 		mlr_master_override = true;  /* suppress pattern master events */
+
+		dispatch_event(MLR_EVT_MASTER, (uint8_t)(raw >> 8), (int8_t)(raw & 0xFF), 0);
+	}
+
+	/* Dedicated right-hand column on the Launchpad: vertical master fader,
+	 * available on every page. Bottom button = silent, top = full. */
+	void process_side_master_control()
+	{
+		if (!grid.sideKeyDown()) return;
+		int x = grid.sideLastX();
+		if (x < 0) x = 0;
+		if (x > 7) x = 7;
+
+		uint16_t raw = (uint16_t)(((uint32_t)x * 4095u + 3u) / 7u);
+		if (raw > 4095u) raw = 4095u;
+		mlr_master_level_raw = raw;
+		note_master_level_changed();
+		master_knob_arm_raw_ = KnobVal(Knob::Main);
+		master_knob_last_raw_ = master_knob_arm_raw_;
+		master_knob_takeover_armed_ = true;
+		mlr_master_override = true;
 
 		dispatch_event(MLR_EVT_MASTER, (uint8_t)(raw >> 8), (int8_t)(raw & 0xFF), 0);
 	}
@@ -3570,43 +3604,654 @@ private:
 	}
 
 	/* ================================================================ */
+	/* Compact (8x8) UI: selected-track TRACK page and RECALLS page   */
+	/* ================================================================ */
+
+	/* Page changes are the same for wide and compact grids. Leaving CUT
+	 * releases any gated CUT voices, exactly as the old REC button did. */
+	void go_to_page(int page)
+	{
+		bool leaving_cut = (play_page == PAGE_CUT);
+		bool leaving_track = (small_grid_ && play_page == PAGE_REC);
+		play_page = page;
+		if (leaving_cut) {
+			/* Treat page navigation as releasing any held gated CUT voices,
+			 * but do not record navigation side effects into patterns. */
+			for (int t = 0; t < MLR_NUM_TRACKS; t++) {
+				if (mlr_gate_mode[t]) {
+					if (mlr_tracks[t].playing) {
+						mlr_stop_track(t);
+						if (mlr_tracks[t].loop_active)
+							mlr_clear_loop(t);
+					}
+					release_gated_choke_pauses(t);
+				}
+			}
+		}
+		if (leaving_track) {
+			int sel = compact_selected_track();
+			if (mlr_gate_mode[sel] && mlr_tracks[sel].playing) {
+				mlr_stop_track(sel);
+				if (mlr_tracks[sel].loop_active)
+					mlr_clear_loop(sel);
+				release_gated_choke_pauses(sel);
+			}
+			cut_loop_pending_[sel] = false;
+		}
+		if (small_grid_)
+			compact_reset_gestures();
+		if (page == PAGE_CUT) {
+			pan_mode_track_ = -1;
+			lpf_hold_mask_ = 0;
+			lpf_edited_mask_ = 0;
+		}
+	}
+
+	void handle_pattern_key(int p)
+	{
+		if (p < 0 || p >= MLR_NUM_PATTERNS) return;
+		bool alt_held = delete_action_held();
+		if (alt_held) {
+			mlr_pattern_rec_stop(p);
+			mlr_pattern_play_stop(p);
+			mlr_pattern_clear(p);
+			mlr_scene_save_start();
+		} else if (mlr_patterns[p].state == MLR_PAT_RECORDING) {
+			/* stop recording, immediately start looping */
+			mlr_pattern_rec_stop(p);
+			if (mlr_patterns[p].count > 0) {
+				mlr_pattern_play_start(p);
+				mlr_scene_save_start();
+			}
+		} else if (mlr_patterns[p].state == MLR_PAT_ARMED) {
+			/* disarm */
+			mlr_pattern_rec_stop(p);
+		} else if (mlr_patterns[p].state == MLR_PAT_IDLE) {
+			mlr_pattern_arm(p);
+		} else if (mlr_patterns[p].state == MLR_PAT_PLAYING) {
+			replay_gate_mask_ = 0;
+			if (!live_gate_high_ && env_gate_high_)
+				release_cv2_envelope();
+			mlr_pattern_play_stop(p);
+		} else if (mlr_patterns[p].state == MLR_PAT_STOPPED) {
+			mlr_pattern_play_start(p);
+		}
+	}
+
+	void handle_recall_key(int r)
+	{
+		if (r < 0 || r >= MLR_NUM_RECALLS) return;
+		if (delete_action_held()) {
+			mlr_recall_clear(r);
+			mlr_scene_save_start();
+			return;
+		}
+
+		bool finalized_other = false;
+		for (int u = 0; u < MLR_NUM_RECALLS; u++) {
+			if (u == r || !mlr_recalls[u].recording) continue;
+			mlr_recall_rec_stop(u);
+			if (mlr_recalls[u].has_data)
+				finalized_other = true;
+		}
+		if (finalized_other)
+			mlr_scene_save_start();
+
+		if (mlr_recalls[r].recording) {
+			mlr_recall_rec_stop(r);
+			if (mlr_recalls[r].has_data)
+				mlr_scene_save_start();
+		} else if (mlr_recall_active == r) {
+			/* pressing active scene: undo to pre-recall state */
+			mlr_recall_undo_and_record();
+			note_settings_changed();
+		} else if (!mlr_recalls[r].has_data) {
+			/* one-tap capture of the current state; do not activate it */
+			mlr_recall_snapshot(r);
+			mlr_recall_active = -1;
+			mlr_scene_save_start();
+		} else {
+			/* has data: recall it */
+			mlr_recall_exec_and_record(r);
+			note_settings_changed();
+		}
+	}
+
+	/* Seven immediate pan positions. Odd engine positions still load and
+	 * display at the nearest compact key; FLIP keeps the exact magnitude. */
+	static constexpr int8_t kCompactPanPositions[7] = { -6, -4, -2, 0, 2, 4, 6 };
+
+	/* Five volume slots spread over all eight level keys: full at col 0,
+	 * mute at col 7. The two middle slots each span two keys. */
+	static constexpr uint8_t kCompactVolStart[MLR_NUM_VOL_SLOTS] = { 0, 1, 3, 5, 7 };
+	static constexpr uint8_t kCompactVolEnd[MLR_NUM_VOL_SLOTS]   = { 0, 2, 4, 6, 7 };
+
+	static int compact_vol_slot_from_col(int col)
+	{
+		int slot = (col * (MLR_NUM_VOL_SLOTS - 1) + 3) / 7;
+		if (slot < 0) slot = 0;
+		if (slot >= MLR_NUM_VOL_SLOTS) slot = MLR_NUM_VOL_SLOTS - 1;
+		return slot;
+	}
+
+	int compact_pan_index(int pan_q8) const
+	{
+		int idx = (pan_q8 + MLR_PAN_STEPS * 256 + 256) / (2 * 256);
+		if (idx < 0) idx = 0;
+		if (idx > 6) idx = 6;
+		return idx;
+	}
+
+	static GridColor track_ui_color(int track)
+	{
+		static constexpr GridColor colors[MLR_NUM_TRACKS] = {
+			GridColor::Blue,     /* track 1 */
+			GridColor::Cyan,     /* track 2 */
+			GridColor::Green,    /* track 3 */
+			GridColor::Amber,    /* track 4 */
+			GridColor::Orange,   /* track 5 */
+			GridColor::Magenta,  /* track 6 */
+		};
+		if (track < 0 || track >= MLR_NUM_TRACKS) return GridColor::White;
+		return colors[track];
+	}
+
+	bool compact_cv_owns_filter(int track)
+	{
+		return mlr_cv2_mode == MLR_CV2_MODE_FILTER &&
+		       (cv_target_mask(mlr_cv2_target) & (1u << track)) &&
+		       cv_in_connected(1);
+	}
+
+	void compact_reset_gestures()
+	{
+		compact_copy_active_ = false;
+		compact_copy_source_ = -1;
+		compact_copy_targets_ = 0;
+		compact_copy_invalid_ = 0;
+		compact_clear_active_ = false;
+		compact_group_active_ = false;
+		compact_group_mask_ = 0;
+	}
+
+	void compact_flash_modifier(int col)
+	{
+		if (col < 0 || col > 7) return;
+		compact_mod_flash_mask_ |= (uint8_t)(1u << col);
+		compact_mod_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+	}
+
+	/* Drop a track from its choke group without disturbing the remaining
+	 * members. A group that falls below two members becomes solo tracks. */
+	void compact_remove_from_group(int track)
+	{
+		if (track < 0 || track >= MLR_NUM_TRACKS) return;
+		uint8_t mask = mlr_track_groups[track];
+		if (mask == (uint8_t)(1u << track)) return;
+
+		uint8_t remainder = (uint8_t)(mask & ~(1u << track));
+		bool keep = (__builtin_popcount(remainder) >= 2);
+		for (int u = 0; u < MLR_NUM_TRACKS; u++) {
+			if (!(remainder & (1u << u))) continue;
+			mlr_track_groups[u] = keep ? remainder : (uint8_t)(1u << u);
+		}
+		mlr_track_groups[track] = (uint8_t)(1u << track);
+		mlr_scene_save_start();
+	}
+
+	bool compact_delete_track(int track)
+	{
+		if (track < 0 || track >= MLR_NUM_TRACKS) return false;
+		if (mlr_rec_track >= 0) {
+			compact_flash_modifier(7);  /* CLEAR: stop recording first */
+			return false;
+		}
+		compact_remove_from_group(track);
+		mlr_clear_track(track);
+		if (rec_armed_track == track) {
+			rec_armed_track = -1;
+			if (resume_after_arm_track_ == track) resume_after_arm_track_ = -1;
+		}
+		note_settings_changed();
+		copy_flash_mask_ = (uint8_t)(1u << track);
+		copy_flash_color_ = GridColor::Red;
+		copy_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+		copy_flash_period_ = COPY_FLASH_PERIOD;
+		return true;
+	}
+
+	int compact_selected_track() const
+	{
+		if (compact_track_ < 0 || compact_track_ >= MLR_NUM_TRACKS)
+			return 0;
+		return compact_track_;
+	}
+
+	/* Arm/channel key shared by ARM, IN1 and IN2. channel < 0 keeps the
+	 * current input. Mirrors the 16-wide arm key, including DELETE. */
+	void compact_record_key(int track, int channel)
+	{
+		if (delete_action_held()) {
+			compact_delete_track(track);
+			return;
+		}
+		if (channel >= 0) {
+			if (rec_armed_track == track &&
+			    mlr_tracks[track].recorded_channel != (uint8_t)channel) {
+				set_track_recorded_channel(track, (uint8_t)channel, true);
+				return;
+			}
+			if (rec_armed_track != track)
+				set_track_recorded_channel(track, (uint8_t)channel, true);
+		}
+		handle_rec_arm_col_press(track, 0);
+	}
+
+	void compact_commit_copy()
+	{
+		uint8_t invalid = compact_copy_invalid_;
+		uint8_t accepted = 0;
+
+		if (compact_copy_source_ < 0) {
+			compact_flash_modifier(6);
+		} else if (compact_copy_targets_ != 0) {
+			accepted = mlr_copy_track_mask(compact_copy_source_,
+				compact_copy_targets_);
+			if (accepted) {
+				copy_flash_mask_ = accepted;
+				copy_flash_color_ = GridColor::White;
+				copy_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+				copy_flash_period_ = COPY_FLASH_PERIOD;
+			}
+		}
+
+		if (!accepted) {
+			copy_flash_mask_ = invalid;
+			copy_flash_color_ = GridColor::Red;
+			copy_flash_samples_remaining_ = invalid ? COPY_FLASH_SAMPLES : 0;
+			copy_flash_period_ = COPY_FLASH_PERIOD;
+			compact_flash_modifier(6);
+		} else if (invalid) {
+			compact_flash_modifier(6);
+		}
+
+		compact_copy_active_ = false;
+		compact_copy_source_ = -1;
+		compact_copy_targets_ = 0;
+		compact_copy_invalid_ = 0;
+	}
+
+	void compact_commit_group()
+	{
+		uint8_t mask = compact_group_mask_;
+		if (__builtin_popcount(mask) >= 2) {
+			set_group(mask);
+			group_flash_mask_ = mask;
+			group_flash_samples_remaining_ = GROUP_FLASH_CREATE_SAMPLES;
+			group_flash_period_ = GROUP_FLASH_CREATE_PERIOD;
+		}
+		compact_group_active_ = false;
+		compact_group_mask_ = 0;
+	}
+
+	/* TRACK page row 7: the selected track's CUT row. Tap to cut, hold two
+	 * or more keys for a loop, ALT to stop/clear, exactly like CUT. */
+	void __not_in_flash("process_compact_track_strip") process_compact_track_strip()
+	{
+		int sel = compact_selected_track();
+		int cs = cut_col_start();
+		int ce = cut_col_end();
+		uint16_t zone_mask = (uint16_t)(((1u << (ce - cs + 1)) - 1u) << cs);
+		int x = grid.lastX();
+		bool alt_held = delete_action_held();
+
+		if (grid.keyUp()) {
+			if (x >= cs && x <= ce && track_outputs_enabled(sel)) {
+				int cut_col = cut_grid_to_internal(x);
+				if ((empty_keyboard_linger_col_[sel] & 0x80u) &&
+				    (empty_keyboard_linger_col_[sel] & 0x0Fu) == (uint8_t)cut_col) {
+					empty_keyboard_linger_col_[sel] = (uint8_t)cut_col;
+					dispatch_event(MLR_EVT_CUT_RELEASE, (uint8_t)sel, 0, 0);
+					if (!mlr_tracks[sel].has_content)
+						dispatch_event(MLR_EVT_STOP, (uint8_t)sel, 0, 0);
+				}
+			}
+
+			if (x >= cs && x <= ce && mlr_gate_mode[sel] && mlr_tracks[sel].playing) {
+				uint16_t held = (uint16_t)(grid.heldRowMask(7) & zone_mask);
+				if (held == 0) {
+					mlr_stop_track(sel);
+					if (mlr_tracks[sel].loop_active) {
+						mlr_clear_loop(sel);
+						dispatch_event(MLR_EVT_LOOP_CLR, (uint8_t)sel, 0, 0);
+					}
+					release_gated_choke_pauses(sel);
+					dispatch_event(MLR_EVT_STOP, (uint8_t)sel, 0, 0);
+				}
+			}
+		} else if (grid.keyDown()) {
+			if (x < cs || x > ce) return;
+			last_touched_track_ = sel;
+			service_cv_splice();
+			service_cv_pan();
+
+			if (alt_held) {
+				if (mlr_tracks[sel].playing) {
+					mlr_stop_track(sel);
+				} else if (mlr_tracks[sel].loop_active) {
+					mlr_clear_loop(sel);
+					dispatch_event(MLR_EVT_LOOP_CLR, (uint8_t)sel, 0, 0);
+					note_settings_changed();
+				}
+				return;
+			}
+
+			int cut_col = cut_grid_to_internal(x);
+			if (track_outputs_enabled(sel)) {
+				if (empty_keyboard_linger_col_[sel] & 0x80u)
+					dispatch_event(MLR_EVT_CUT_RELEASE, (uint8_t)sel, 0, 0);
+				empty_keyboard_linger_col_[sel] = (uint8_t)(0x80u | (uint8_t)cut_col);
+			}
+
+			if (rec_armed_track == sel) {
+				rec_armed_track = -1;
+				if (resume_after_arm_track_ == sel) resume_after_arm_track_ = -1;
+				rec_limit_latched = false;
+			}
+
+			group_cut(sel, cut_col);
+		} else {
+			return;
+		}
+
+		if (alt_held) return;
+		uint16_t held_in_zone = (uint16_t)(grid.heldRowMask(7) & zone_mask);
+		int held_count = __builtin_popcount(held_in_zone);
+		int held_min = 0, held_max = 0;
+		if (held_in_zone) {
+			int min_grid_c = __builtin_ctz(held_in_zone);
+			int max_grid_c = 31 - __builtin_clz((uint32_t)held_in_zone);
+			held_min = cut_grid_to_internal(min_grid_c);
+			held_max = cut_grid_to_internal(max_grid_c);
+		}
+
+		bool key_released = grid.keyUp() && x >= cs && x <= ce;
+		if (!mlr_gate_mode[sel] && key_released && cut_loop_pending_[sel]) {
+			group_set_loop(sel, cut_loop_pending_start_[sel], cut_loop_pending_end_[sel]);
+			cut_loop_pending_[sel] = false;
+		} else if (held_count >= 2 && mlr_tracks[sel].has_content) {
+			if (mlr_gate_mode[sel]) {
+				group_set_loop(sel, held_min, held_max);
+				cut_loop_pending_[sel] = false;
+			} else {
+				cut_loop_pending_[sel] = true;
+				cut_loop_pending_start_[sel] = held_min;
+				cut_loop_pending_end_[sel] = held_max;
+			}
+		} else if (held_count == 0) {
+			cut_loop_pending_[sel] = false;
+		}
+	}
+
+	/* TRACK page (compact PAGE_REC).
+	 *   row 1: select track 1-6
+	 *   row 2: ARM, IN1, IN2, COPY, CLEAR
+	 *   row 3: level slots 0-4
+	 *   row 4: speed 1/4..4x, REV
+	 *   row 5: pan 0-6, FLIP
+	 *   row 6: filter 0-4, GATE, PLAY, GROUP */
+	void __not_in_flash("process_compact_track_page") process_compact_track_page()
+	{
+		int sel = compact_selected_track();
+
+		if (grid.keyUp()) {
+			int x = grid.lastX();
+			int y = grid.lastY();
+			if (y == 7) {
+				process_compact_track_strip();
+				return;
+			}
+			if (y == 2 && x >= 0 && x <= 2) {
+				if (mlr_rec_track == sel && rec_gated) {
+					mlr_stop_record();
+					rec_speed_accum = 0;
+					rec_gated = false;
+				}
+			} else if (y == 1 && x == 6 && compact_copy_active_) {
+				compact_commit_copy();
+			} else if (y == 1 && x == 7) {
+				compact_clear_active_ = false;
+			} else if (y == 6 && x == 7 && compact_group_active_) {
+				compact_commit_group();
+			}
+			return;
+		}
+		if (!grid.keyDown()) return;
+
+		int x = grid.lastX();
+		int y = grid.lastY();
+		if (y == 7) {
+			process_compact_track_strip();
+			return;
+		}
+		if (y < 1 || y > 6 || x < 0 || x > 7) return;
+
+		if (y == 1) {
+			if (x == 6) {
+				compact_group_active_ = false;
+				compact_group_mask_ = 0;
+				compact_clear_active_ = false;
+				compact_copy_active_ = true;
+				compact_copy_source_ = -1;
+				compact_copy_targets_ = 0;
+				compact_copy_invalid_ = 0;
+				return;
+			}
+			if (x == 7) {
+				compact_group_active_ = false;
+				compact_group_mask_ = 0;
+				compact_copy_active_ = false;
+				compact_copy_source_ = -1;
+				compact_copy_targets_ = 0;
+				compact_copy_invalid_ = 0;
+				compact_clear_active_ = true;
+				return;
+			}
+			if (x < 0 || x >= MLR_NUM_TRACKS) return;
+			if (delete_action_held()) {
+				if (dissolve_group_if_delete_touch(x))
+					return;
+				return;
+			}
+			if (compact_copy_active_) {
+				if (compact_copy_source_ < 0) {
+					if (mlr_tracks[x].has_content) {
+						compact_copy_source_ = (int8_t)x;
+						compact_copy_invalid_ &= (uint8_t)~(1u << x);
+					} else {
+						compact_copy_invalid_ |= (uint8_t)(1u << x);
+					}
+				} else if (x != compact_copy_source_) {
+					if (mlr_tracks[x].has_content) {
+						compact_copy_invalid_ |= (uint8_t)(1u << x);
+					} else {
+						compact_copy_invalid_ &= (uint8_t)~(1u << x);
+						compact_copy_targets_ |= (uint8_t)(1u << x);
+					}
+				}
+				return;
+			}
+			if (compact_clear_active_) {
+				if (mlr_tracks[x].has_content) {
+					compact_delete_track(x);
+				} else {
+					copy_flash_mask_ = (uint8_t)(1u << x);
+					copy_flash_color_ = GridColor::Red;
+					copy_flash_samples_remaining_ = COPY_FLASH_SAMPLES;
+					copy_flash_period_ = COPY_FLASH_PERIOD;
+				}
+				return;
+			}
+			if (compact_group_active_) {
+				if (mlr_tracks[x].has_content)
+					compact_group_mask_ |= (uint8_t)(1u << x);
+				return;
+			}
+			compact_track_ = (int8_t)x;
+			last_touched_track_ = x;
+			return;
+		}
+
+		if (y == 2) {
+			if (x == 0) {
+				compact_record_key(sel, -1);
+				return;
+			}
+			if (x == 1 || x == 2) {
+				compact_record_key(sel, x - 1);
+				return;
+			}
+			return;
+		}
+
+		if (y == 3) {
+			group_set_volume(sel, compact_vol_slot_from_col(x));
+			return;
+		}
+
+		if (y == 4) {
+			if (x <= 6)
+				group_set_speed(sel, x - 3);
+			else if (x == 7)
+				group_set_reverse(sel, !mlr_tracks[sel].reverse);
+			return;
+		}
+
+		if (y == 5) {
+			if (x <= 6) {
+				group_set_pan(sel, kCompactPanPositions[x]);
+			} else if (x == 7) {
+				int pan = mlr_tracks[sel].pan;
+				if (pan != 0)
+					group_set_pan(sel, -pan);
+			}
+			return;
+		}
+
+		if (y == 6) {
+			if (x < MLR_LPF_SLOTS) {
+				/* While CV In 2 drives this track's cutoff, its filter keys
+				 * are ignored, matching the 16-wide page. */
+				if (!compact_cv_owns_filter(sel))
+					group_set_lpf(sel, x);
+			} else if (x == 5) {
+				set_gate_mode(sel, !mlr_gate_mode[sel]);
+			} else if (x == 6) {
+				if (mlr_gate_mode[sel]) {
+					set_gate_mode(sel, false);
+					mlr_stop_track(sel);
+				} else {
+					group_play_toggle(sel);
+				}
+			} else if (x == 7) {
+				compact_copy_active_ = false;
+				compact_copy_source_ = -1;
+				compact_copy_targets_ = 0;
+				compact_group_active_ = true;
+				compact_group_mask_ = 0;
+			}
+		}
+	}
+
+	/* RECALLS page (compact only): R1-R4 vertically in col 0; cols 1-6 are
+	 * a live track overview. Tap a track column to play/stop it, ALT + tap
+	 * toggles gate mode. Patterns stay on the shared top row. */
+	void __not_in_flash("process_compact_scene_page") process_compact_scene_page()
+	{
+		if (!grid.keyDown()) return;
+		int x = grid.lastX();
+		int y = grid.lastY();
+		if (x < 0 || x > 7 || y < 1 || y > 6) return;
+
+		if (x == 0) {
+			if (y <= MLR_NUM_RECALLS)
+				handle_recall_key(y - 1);
+			return;
+		}
+
+		if (x >= 1 && x <= MLR_NUM_TRACKS) {
+			int track = x - 1;
+			if (delete_action_held()) {
+				set_gate_mode(track, !mlr_gate_mode[track]);
+				note_settings_changed();
+			} else {
+				group_play_toggle(track);
+			}
+		}
+	}
+
+	/* ================================================================ */
 	/* Grid display: shared row 0 pattern/recall LEDs                  */
 	/* ================================================================ */
 
-	void __not_in_flash("draw_row0_nav") draw_row0_nav()
+	uint8_t pattern_led_level(int p) const
 	{
-		int pcs = pat_col_start();
+		switch (mlr_patterns[p].state) {
+		case MLR_PAT_ARMED:
+			/* slow flash: toggle every 4 ticks (~200ms on/off) */
+			return (pat_blink_ & 4) ? 12 : 0;
+		case MLR_PAT_RECORDING:
+			/* fast flash: toggle every 2 ticks (~100ms on/off) */
+			return (pat_blink_ & 2) ? 15 : 0;
+		case MLR_PAT_PLAYING:   return 15;
+		case MLR_PAT_STOPPED:   return 6;
+		default:                return 2;
+		}
+	}
 
-		/* pattern buttons */
-		static uint8_t pat_blink = 0;
-		pat_blink++;
+	uint8_t recall_led_level(int r) const
+	{
+		if (mlr_recalls[r].recording)
+			return (pat_blink_ & (mlr_recalls[r].count ? 2 : 4)) ? 15 : 0;
+		if (mlr_recall_active == r)  return 15;  /* selected */
+		if (mlr_recalls[r].has_data) return 5;   /* has data */
+		return 2;
+	}
+
+	GridColor pattern_led_color(int p) const
+	{
+		switch (mlr_patterns[p].state) {
+		case MLR_PAT_ARMED:     return GridColor::Orange;
+		case MLR_PAT_RECORDING: return GridColor::Red;
+		case MLR_PAT_PLAYING:   return GridColor::Green;
+		default:                return GridColor::Violet;
+		}
+	}
+
+	GridColor recall_led_color(int r) const
+	{
+		if (mlr_recalls[r].recording)      return GridColor::Red;
+		if (mlr_recall_active == r)        return GridColor::White;
+		if (mlr_recalls[r].has_data)       return GridColor::Pink;
+		return GridColor::Grey;
+	}
+
+	void __not_in_flash("draw_page_nav") draw_page_nav()
+	{
+		pat_blink_++;
+		int pcs = pat_col_start();
 		for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
-			int b = 4;  /* idle: brighter than recall keys */
-			switch (mlr_patterns[p].state) {
-			case MLR_PAT_ARMED:
-				/* slow flash: toggle every 4 ticks (~200ms on/off) */
-				b = (pat_blink & 4) ? 12 : 0;
-				break;
-			case MLR_PAT_RECORDING:
-				/* fast flash: toggle every 2 ticks (~100ms on/off) */
-				b = (pat_blink & 2) ? 15 : 0;
-				break;
-			case MLR_PAT_PLAYING:   b = 15; break;
-			case MLR_PAT_STOPPED:   b = 6;  break;
-			default:                b = 2;  break;
-			}
-			grid.frameLedUnchecked(p + pcs, 0, b);
+			if (small_grid_)
+				grid.frameLedColorUnchecked(p + pcs, 0, pattern_led_color(p),
+					pattern_led_level(p));
+			else
+				grid.frameLedUnchecked(p + pcs, 0, pattern_led_level(p));
 		}
 
 		if (!small_grid_) {
 			/* recall buttons: cols 9–12 (16-wide only) */
-			for (int r = 0; r < MLR_NUM_RECALLS; r++) {
-				int b = 2;
-				if (mlr_recalls[r].recording)         b = (pat_blink & (mlr_recalls[r].count ? 2 : 4)) ? 15 : 0;
-				else if (mlr_recall_active == r)      b = 15;  /* selected */
-				else if (mlr_recalls[r].has_data)     b = 5;   /* has data */
-				grid.frameLedUnchecked(r + 9, 0, b);
-			}
+			for (int r = 0; r < MLR_NUM_RECALLS; r++)
+				grid.frameLedUnchecked(r + 9, 0, recall_led_level(r));
 		}
 
 		/* ALT */
@@ -3618,7 +4263,29 @@ private:
 		} else {
 			alt_bright = grid_render_delete_held_ ? 12 : 2;
 		}
-		grid.frameLedUnchecked(ac, 0, alt_bright);
+		if (small_grid_)
+			grid.frameLedColorUnchecked(ac, 0,
+				(grid_render_delete_held_ || delete_reset_flash_samples_remaining_ > 0)
+					? GridColor::Red : GridColor::Inactive,
+				alt_bright);
+		else
+			grid.frameLedUnchecked(ac, 0, alt_bright);
+	}
+
+	void __not_in_flash("draw_page_row0") draw_page_row0()
+	{
+		if (small_grid_) {
+			grid.frameLedColorUnchecked(0, 0, GridColor::Blue,
+				play_page == PAGE_REC ? 15 : 5);
+			grid.frameLedColorUnchecked(1, 0, GridColor::Green,
+				play_page == PAGE_CUT ? 15 : 5);
+			grid.frameLedColorUnchecked(2, 0, GridColor::White,
+				play_page == PAGE_RECALLS ? 15 : 5);
+		} else {
+			grid.frameLedUnchecked(0, 0, play_page == PAGE_REC ? 15 : 4);
+			grid.frameLedUnchecked(1, 0, play_page == PAGE_CUT ? 15 : 4);
+		}
+		draw_page_nav();
 	}
 
 	/* Grid bottom row (row 7 when 6 tracks): master gradient bar.
@@ -3639,6 +4306,20 @@ private:
 			int col = (gw - 1) - (int)i;
 			uint8_t g = (uint8_t)(2u + (i * 10u) / (uint32_t)(gw - 1));  /* smooth 2..12 ramp */
 			grid.frameLedUnchecked(col, row, g);
+		}
+	}
+
+	/* Right-hand Launchpad column: dedicated master fader on every page. */
+	void __not_in_flash("draw_side_master") draw_side_master()
+	{
+		if (!grid.ready()) return;
+		grid.sideClear();
+		uint32_t raw = (uint32_t)mlr_master_level_raw;
+		uint32_t segs = ((raw * 8u) + 4094u) / 4095u;  /* ceil */
+		if (segs > 8u) segs = 8u;
+		for (uint32_t i = 0; i < segs; i++) {
+			uint8_t g = (uint8_t)(2u + (i * 10u) / 7u);
+			grid.sideLedColor((uint8_t)i, GridColor::White, g);
 		}
 	}
 
@@ -3672,23 +4353,393 @@ private:
 		}
 	}
 
+	/* TRACK page row 7: selected-track scrub strip. Shows the loop, the
+	 * playhead and a short trail behind the playback direction. */
+	void __in_flash("mlr_grid_pages") __attribute__((noinline))
+	draw_compact_track_strip(int sel)
+	{
+		if (!grid.ready()) return;
+		if (sel < 0 || sel >= MLR_NUM_TRACKS) sel = 0;
+		const int row = 7;
+
+		if (mlr_rec_track >= 0 && mlr_rec_track == sel) {
+			uint32_t progress = mlr_get_rec_progress() * 8 / MLR_MAX_SAMPLES;
+			if (progress > 8) progress = 8;
+			for (uint32_t c = 0; c < progress; c++)
+				grid.frameLedColorUnchecked((int)c, row, GridColor::Red, 12);
+			if (progress < 8)
+				grid.frameLedColorUnchecked((int)progress, row, GridColor::Red,
+					(rec_blink & 2) ? 8 : 0);
+			return;
+		}
+
+		bool has = mlr_tracks[sel].has_content;
+		if (!has) {
+			for (int c = 0; c < 8; c++) {
+				bool held = grid.held((uint8_t)c, (uint8_t)row);
+				grid.frameLedColorUnchecked(c, row,
+					held ? GridColor::White : track_ui_color(sel),
+					held ? 10 : 1);
+			}
+			return;
+		}
+
+		int loop_s = -1, loop_e = -1;
+		mlr_get_loop_cols(sel, &loop_s, &loop_e);
+		int lo = 0, hi = 7;
+		if (loop_s >= 0) {
+			lo = cut_internal_to_grid(loop_s);
+			hi = cut_internal_to_grid(loop_e);
+			for (int c = lo; c <= hi; c++)
+				grid.frameLedColorUnchecked(c, row, track_ui_color(sel), 3);
+		}
+
+		int pc = cut_internal_to_grid(mlr_get_column(sel));
+		bool sounding = mlr_tracks[sel].playing && !track_gate_paused(sel);
+		if (mlr_tracks[sel].playing) {
+			int step = mlr_tracks[sel].reverse ? 1 : -1;
+			for (int n = 1; n <= 2; n++) {
+				int c = pc + step * n;
+				if (c < lo || c > hi) continue;
+				grid.frameLedColorUnchecked(c, row, track_ui_color(sel),
+					n == 1 ? 6 : 3);
+			}
+		}
+		grid.frameLedColorUnchecked(pc, row, track_ui_color(sel), sounding ? 15 : 8);
+	}
+
 	/* ================================================================ */
-	/* Grid display: REC page                                          */
+	/* Grid display: compact (8x8) TRACK page                          */
 	/* ================================================================ */
 
-	void __not_in_flash("update_grid_page_rec_slice") update_grid_page_rec_slice(uint8_t phase)
+	/* Compact page renderers run on core 1 only, which serialises its own
+	 * flash writes before the redraw step, so they can execute from flash
+	 * and save scarce RAM (the audio/UI paths stay in RAM). */
+	void __in_flash("mlr_grid_pages") __attribute__((noinline))
+	update_grid_page_track_slice(uint8_t phase)
 	{
 		if (!grid.ready()) return;
 		if (phase == 0) {
 			grid.frameClear();
-			grid.frameLedUnchecked(0, 0, 15);  /* REC = active */
-			grid.frameLedUnchecked(1, 0,  4);  /* CUT = dim */
-			draw_row0_nav();
+			draw_page_row0();
+			return;
+		}
+		if (phase > MLR_NUM_TRACKS) {
+			int sel = (int)grid_render_compact_track_;
+			if (sel < 0 || sel >= MLR_NUM_TRACKS) sel = 0;
+			draw_compact_track_strip(sel);
+			draw_side_master();
+			grid.submitFrame();
+			return;
+		}
+
+		int sel = (int)grid_render_compact_track_;
+		if (sel < 0 || sel >= MLR_NUM_TRACKS) sel = 0;
+		int row = (int)phase;
+
+		if (row == 1) {
+			/* Track select. COPY/CLEAR/GROUP highlight valid participants. */
+			for (int x = 0; x < MLR_NUM_TRACKS; x++) {
+				bool has = mlr_tracks[x].has_content;
+				GridColor color = track_ui_color(x);
+				uint8_t b = has ? 6 : 2;
+				if (x == sel) {
+					if (has) {
+						b = 15;
+					} else {
+						color = GridColor::Grey;
+						b = (rec_blink & 4) ? 7 : 3;
+					}
+				}
+				if (grid_render_compact_copy_active_) {
+					if (grid_render_compact_copy_source_ < 0) {
+						if (has) {
+							color = GridColor::White;
+							b = 6;
+						} else if (grid_render_compact_copy_invalid_ & (1u << x)) {
+							color = GridColor::Red;
+							b = (rec_blink & 4) ? 12 : 2;
+						} else {
+							color = GridColor::Grey;
+							b = 2;
+						}
+					} else if (grid_render_compact_copy_source_ == x) {
+						color = GridColor::White;
+						b = 15;
+					} else if (grid_render_compact_copy_invalid_ & (1u << x)) {
+						color = GridColor::Red;
+						b = (rec_blink & 4) ? 12 : 2;
+					} else if (grid_render_compact_copy_targets_ & (1u << x)) {
+						color = GridColor::White;
+						b = (rec_blink & 4) ? 12 : 2;
+					} else if (mlr_tracks[x].has_content) {
+						color = GridColor::Red;
+						b = 4;
+					} else {
+						color = GridColor::Grey;
+						b = 2;
+					}
+				}
+				if (grid_render_compact_clear_active_) {
+					color = has ? GridColor::Red : GridColor::Grey;
+					b = has ? 6 : 2;
+				}
+				if (grid_render_compact_group_active_) {
+					color = GridColor::Orange;
+					if (grid_render_compact_group_mask_ & (1u << x))
+						b = (rec_blink & 8) ? 12 : 4;
+					else
+						b = 3;
+				}
+				if (grid_render_delete_action_held_) {
+					uint8_t group = mlr_track_groups[x];
+					if (group != (uint8_t)(1u << x)) {
+						color = GridColor::Orange;
+						b = (gate_pulse & 4) ? 15 : 2;
+					}
+				}
+				if ((group_flash_mask_ & (1u << x)) && group_flash_samples_remaining_ > 0) {
+					bool on = (group_flash_samples_remaining_ / group_flash_period_) & 1;
+					color = GridColor::Orange;
+					b = on ? 15 : 0;
+				}
+				if ((copy_flash_mask_ & (1u << x)) && copy_flash_samples_remaining_ > 0) {
+					bool on = (copy_flash_samples_remaining_ / copy_flash_period_) & 1;
+					color = copy_flash_color_;
+					b = on ? 15 : 0;
+				}
+				grid.frameLedColorUnchecked(x, row, color, b);
+			}
+			grid.frameLedColorUnchecked(6, row,
+				grid_render_compact_copy_active_ ? GridColor::White : GridColor::Grey,
+				grid_render_compact_copy_active_ ? 12 : 3);
+			grid.frameLedColorUnchecked(7, row,
+				grid_render_compact_clear_active_ ? GridColor::Red : GridColor::Grey,
+				grid_render_compact_clear_active_ ? 12 : 3);
+			if (compact_mod_flash_samples_remaining_ > 0) {
+				uint8_t flash_b = ((compact_mod_flash_samples_remaining_ / COPY_FLASH_PERIOD) & 1) ? 15 : 0;
+				if (compact_mod_flash_mask_ & (1u << 6))
+					grid.frameLedColorUnchecked(6, row, GridColor::Red, flash_b);
+				if (compact_mod_flash_mask_ & (1u << 7))
+					grid.frameLedColorUnchecked(7, row, GridColor::Red, flash_b);
+			}
+			return;
+		}
+
+		bool has = mlr_tracks[sel].has_content;
+		bool armed = (rec_armed_track == sel);
+		bool actively_rec = (mlr_rec_track >= 0 && mlr_rec_track == sel);
+
+		if (row == 2) {
+			/* Recording row, or a progress bar while recording. */
+			if (actively_rec) {
+				uint32_t progress = mlr_get_rec_progress() * 8 / MLR_MAX_SAMPLES;
+				if (progress > 8) progress = 8;
+				for (uint32_t c = 0; c < progress; c++)
+					grid.frameLedColorUnchecked((int)c, row, GridColor::Red, 12);
+				if (progress < 8)
+					grid.frameLedColorUnchecked((int)progress, row, GridColor::Red,
+						(rec_blink & 2) ? 8 : 0);
+				return;
+			}
+
+			uint8_t state_bright;
+			GridColor arm_color = GridColor::Red;
+			bool gated_rec_ready = grid_render_rec_pos_ && rec_armed_track < 0;
+			if (armed) {
+				arm_color = GridColor::Orange;
+				state_bright = (rec_blink & 8) ? 12 : 3;
+			} else if (gated_rec_ready) {
+				arm_color = GridColor::Orange;
+				state_bright = (rec_blink & 4) ? 10 : 3;
+			} else {
+				state_bright = has ? 6 : 3;
+			}
+			grid.frameLedColorUnchecked(0, row, arm_color, state_bright);
+
+			uint8_t ch = mlr_tracks[sel].recorded_channel & 0x01u;
+			for (int i = 0; i < 2; i++) {
+				uint8_t b = (ch == (uint8_t)i) ? 8 : 2;
+				GridColor color = (ch == (uint8_t)i) ? GridColor::Pink : GridColor::Grey;
+				if (armed && ch == (uint8_t)i)
+					b = (rec_blink & 8) ? 12 : 3;
+				grid.frameLedColorUnchecked(1 + i, row, color, b);
+			}
+			/* cols 3-7: input meter for the selected track's record source */
+			static const uint8_t kMeterThreshold[5] = { 2, 5, 8, 11, 14 };
+			uint8_t meter = grid_render_input_level_;
+			for (int i = 0; i < 5; i++) {
+				GridColor color;
+				if (i < 2)       color = GridColor::Green;
+				else if (i < 4)  color = GridColor::Amber;
+				else             color = GridColor::Red;
+				bool lit = meter >= kMeterThreshold[i];
+				grid.frameLedColorUnchecked(3 + i, row, lit ? color : GridColor::Grey,
+					lit ? 12 : 1);
+			}
+			return;
+		}
+
+		if (row == 3) {
+			/* Full volume at col 0, mute at col 7. The five slots are
+			 * spread across all eight keys; the current slot lights its
+			 * whole zone. */
+			uint8_t cur = mlr_tracks[sel].volume_slot;
+			if (cur >= MLR_NUM_VOL_SLOTS) cur = MLR_NUM_VOL_SLOTS - 1;
+			uint8_t start = kCompactVolStart[cur];
+			uint8_t end = kCompactVolEnd[cur];
+			for (int c = 0; c < 8; c++) {
+				bool in_zone = ((uint8_t)c >= start && (uint8_t)c <= end);
+				if (cur == MLR_NUM_VOL_SLOTS - 1) {
+					/* mute: grey marker at the far right, not an amber level */
+					grid.frameLedColorUnchecked(c, row, GridColor::Grey,
+						in_zone ? 10 : 1);
+				} else {
+					grid.frameLedColorUnchecked(c, row, GridColor::Amber,
+						in_zone ? 14 : 2);
+				}
+			}
+			return;
+		}
+
+		if (row == 4) {
+			/* Seven speeds (1/4 .. 4x) and reverse. */
+			int scol = mlr_tracks[sel].speed_shift + 3;
+			for (int c = 0; c < 7; c++)
+				grid.frameLedColorUnchecked(c, row,
+					(c == scol) ? GridColor::Cyan : GridColor::Inactive,
+					(c == scol) ? 14 : 2);
+			grid.frameLedColorUnchecked(7, row,
+				mlr_tracks[sel].reverse ? GridColor::Blue : GridColor::Inactive,
+				mlr_tracks[sel].reverse ? 12 : 4);
+			return;
+		}
+
+		if (row == 5) {
+			/* Seven pan positions, FLIP keeps the magnitude. */
+			int idx = compact_pan_index(mlr_pan_effective_q8(sel));
+			for (int c = 0; c < 7; c++) {
+				int d = c - idx;
+				if (d < 0) d = -d;
+				grid.frameLedColorUnchecked(c, row, GridColor::Teal,
+					d == 0 ? 14 : (d == 1 ? 6 : 2));
+			}
+			grid.frameLedColorUnchecked(7, row, GridColor::White, 4);
+			return;
+		}
+
+		if (row == 6) {
+			/* Filter, gate, play and the GROUP modifier. */
+			int lpf = (int)(mlr_tracks[sel].lpf_pos >> 20);
+			if (lpf < 0) lpf = 0;
+			if (lpf >= MLR_LPF_SLOTS) lpf = MLR_LPF_SLOTS - 1;
+			for (int c = 0; c < MLR_LPF_SLOTS; c++)
+				grid.frameLedColorUnchecked(c, row, GridColor::Indigo,
+					(c == lpf) ? 14 : 2);
+
+			uint8_t gate_b;
+			if (mlr_gate_mode[sel])
+				gate_b = mlr_tracks[sel].playing ? 15 : ((gate_pulse & 8) ? 12 : 4);
+			else
+				gate_b = 2;
+			grid.frameLedColorUnchecked(5, row, GridColor::Magenta, gate_b);
+
+			uint8_t play_b = mlr_tracks[sel].playing ? 15 : (has ? 6 : 3);
+			GridColor play_color = GridColor::Green;
+			if ((group_flash_mask_ & (1u << sel)) && group_flash_samples_remaining_ > 0) {
+				bool on = (group_flash_samples_remaining_ / group_flash_period_) & 1;
+				play_color = GridColor::Orange;
+				play_b = on ? 15 : 0;
+			}
+			grid.frameLedColorUnchecked(6, row, play_color, play_b);
+			grid.frameLedColorUnchecked(7, row, GridColor::Orange,
+				grid_render_compact_group_active_ ? 12 : 4);
+			return;
+		}
+	}
+
+	/* ================================================================ */
+	/* Grid display: compact (8x8) RECALLS page                        */
+	/* ================================================================ */
+
+	void __in_flash("mlr_grid_pages") __attribute__((noinline))
+	update_grid_page_recalls_slice(uint8_t phase)
+	{
+		if (!grid.ready()) return;
+		if (phase == 0) {
+			grid.frameClear();
+			draw_page_row0();
+			return;
+		}
+		if (phase > MLR_NUM_TRACKS) {
+			draw_bottom_vu_row();
+			draw_side_master();
+			grid.submitFrame();
+			return;
+		}
+
+		int row = (int)phase;
+
+		/* col 0: recalls 1-4 */
+		if (row <= MLR_NUM_RECALLS)
+			grid.frameLedColorUnchecked(0, row, recall_led_color(row - 1),
+				recall_led_level(row - 1));
+
+		/* cols 1-6: live track overview */
+		for (int x = 1; x <= MLR_NUM_TRACKS; x++) {
+			int t = x - 1;
+			if (row == 1) {
+				uint8_t b;
+				GridColor c = GridColor::Green;
+				if (mlr_tracks[t].playing)
+					b = 15;
+				else if (track_gate_paused(t))
+					b = 4;
+				else if (mlr_tracks[t].has_content)
+					b = 2;
+				else {
+					c = GridColor::Grey;
+					b = 1;
+				}
+				grid.frameLedColorUnchecked(x, row, c, b);
+			} else if (row == 2) {
+				grid.frameLedColorUnchecked(x, row, GridColor::Magenta,
+					mlr_gate_mode[t] ? 12 : 1);
+			} else if (row == 3) {
+				grid.frameLedColorUnchecked(x, row, GridColor::Blue,
+					mlr_tracks[t].reverse ? 12 : 1);
+			} else {
+				/* rows 4-6: coarse five-step level bar */
+				int slot = mlr_tracks[t].volume_slot;
+				if (slot >= MLR_NUM_VOL_SLOTS) slot = MLR_NUM_VOL_SLOTS - 1;
+				uint8_t lv = 0;
+				if (slot == 0) lv = 15;
+				else if (slot == 1 && row >= 5) lv = 15;
+				else if (slot == 2 && row >= 6) lv = 15;
+				else if (slot == 3 && row >= 6) lv = 6;
+				if (lv)
+					grid.frameLedColorUnchecked(x, row, GridColor::Amber, lv);
+			}
+		}
+	}
+
+	/* ================================================================ */
+	/* Grid display: REC page                                          */
+	/* ================================================================ */
+
+	void __in_flash("mlr_grid_pages") __attribute__((noinline))
+	update_grid_page_rec_slice(uint8_t phase)
+	{
+		if (!grid.ready()) return;
+		if (phase == 0) {
+			grid.frameClear();
+			draw_page_row0();
 			return;
 		}
 		if (phase > MLR_NUM_TRACKS) {
 			draw_bottom_vu_row();
 			draw_extra_rows();
+			draw_side_master();
 			grid.submitFrame();
 			return;
 		}
@@ -3895,20 +4946,20 @@ private:
 	/* Grid display: CUT page                                          */
 	/* ================================================================ */
 
-	void __not_in_flash("update_grid_page_cut_slice") update_grid_page_cut_slice(uint8_t phase)
+	void __in_flash("mlr_grid_pages") __attribute__((noinline))
+	update_grid_page_cut_slice(uint8_t phase)
 	{
 		if (!grid.ready()) return;
 		if (phase == 0) {
 			grid.frameClear();
-			grid.frameLedUnchecked(0, 0,  4);  /* REC = dim */
-			grid.frameLedUnchecked(1, 0, 15);  /* CUT = active */
-			draw_row0_nav();
+			draw_page_row0();
 			return;
 		}
 		if (phase > MLR_NUM_TRACKS) {
 			draw_empty_track_keyboard_overlay();
 			draw_bottom_vu_row();
 			draw_extra_rows();
+			draw_side_master();
 			grid.submitFrame();
 			return;
 		}
@@ -3928,10 +4979,18 @@ private:
 			if (actively_rec) {
 				uint32_t progress = mlr_get_rec_progress() * (uint32_t)nc / MLR_MAX_SAMPLES;
 				if (progress > (uint32_t)nc) progress = (uint32_t)nc;
-				for (uint32_t c = 0; c < progress; c++)
-					grid.frameLedUnchecked((int)c + cs, row, 12);
-				if (progress < (uint32_t)nc)
-					grid.frameLedUnchecked((int)progress + cs, row, (rec_blink & 2) ? 8 : 0);
+				if (small_grid_) {
+					for (uint32_t c = 0; c < progress; c++)
+						grid.frameLedColorUnchecked((int)c + cs, row, GridColor::Red, 12);
+					if (progress < (uint32_t)nc)
+						grid.frameLedColorUnchecked((int)progress + cs, row, GridColor::Red,
+							(rec_blink & 2) ? 8 : 0);
+				} else {
+					for (uint32_t c = 0; c < progress; c++)
+						grid.frameLedUnchecked((int)c + cs, row, 12);
+					if (progress < (uint32_t)nc)
+						grid.frameLedUnchecked((int)progress + cs, row, (rec_blink & 2) ? 8 : 0);
+				}
 				return;
 			}
 
@@ -3942,8 +5001,12 @@ private:
 				/* remap internal loop cols to display cols */
 				int ds = cut_internal_to_grid(loop_s);
 				int de = cut_internal_to_grid(loop_e);
-				for (int c = ds; c <= de; c++)
-					grid.frameLedUnchecked(c, row, 4);
+				for (int c = ds; c <= de; c++) {
+					if (small_grid_)
+						grid.frameLedColorUnchecked(c, row, track_ui_color(t), 4);
+					else
+						grid.frameLedUnchecked(c, row, 4);
+				}
 			}
 
 			if (!has) {
@@ -3955,7 +5018,10 @@ private:
 
 			int icol = mlr_get_column(t);  /* 0–15 internal */
 			int gcol = cut_internal_to_grid(icol);
-			grid.frameLedUnchecked(gcol, row, 15);
+			if (small_grid_)
+				grid.frameLedColorUnchecked(gcol, row, track_ui_color(t), 15);
+			else
+				grid.frameLedUnchecked(gcol, row, 15);
 		}
 	}
 
@@ -3979,6 +5045,7 @@ private:
 			grid.frameLedUnchecked(c + cs, row, bright);
 		}
 		draw_bottom_vu_row();
+		draw_side_master();
 		grid.submitFrame();
 	}
 
@@ -3989,10 +5056,16 @@ private:
 		uint8_t phase = (uint8_t)phase_signed;
 		if (grid_redraw_flushing_)
 			update_grid_flushing();
-		else if (grid_redraw_page_ == PAGE_REC)
-			update_grid_page_rec_slice(phase);
-		else
+		else if (grid_redraw_page_ == PAGE_REC) {
+			if (small_grid_)
+				update_grid_page_track_slice(phase);
+			else
+				update_grid_page_rec_slice(phase);
+		} else if (grid_redraw_page_ == PAGE_RECALLS) {
+			update_grid_page_recalls_slice(phase);
+		} else {
 			update_grid_page_cut_slice(phase);
+		}
 
 		if (grid_redraw_flushing_ || phase >= MLR_NUM_TRACKS + 1)
 			grid_redraw_phase_ = -1;
@@ -4043,7 +5116,9 @@ extern "C" void __not_in_flash_func(mlr_event_playback_hook)(const mlr_event_t *
 /* main                                                               */
 /* ------------------------------------------------------------------ */
 
-int main()
+/* main only constructs the card and enters Run(); it never executes while
+ * flash is being written, so keep it out of RAM to leave room for the UI. */
+__in_flash("startup") int main()
 {
 	vreg_set_voltage(VREG_VOLTAGE_1_20);
 	sleep_ms(10);

@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.13)
 
 # Name of the firmware/UF2 produced.
 set(CARD_NAME "MLRws" CACHE STRING "ComputerCard firmware name (also the UF2 filename stem)")
-set(MLR_FIRMWARE_VERSION "1.2.1" CACHE STRING "MLRws firmware version reported to the sample-manager web app")
+set(MLR_FIRMWARE_VERSION "1.3.2" CACHE STRING "MLRws firmware version reported to the sample-manager web app")
 
 # USB serial stdio — OFF for this card (USB port is used for host mode).
 set(CARD_STDIO_USB OFF CACHE BOOL "Enable USB stdio")
@@ -61,10 +61,13 @@ pico_sdk_init()
 
 add_executable(${CARD_NAME}
 	${CMAKE_CURRENT_LIST_DIR}/main.cpp
+	${CMAKE_CURRENT_LIST_DIR}/LaunchpadGrid.cpp
 	${CMAKE_CURRENT_LIST_DIR}/monome_ws.c
 	${CMAKE_CURRENT_LIST_DIR}/mlr.c
 	${CMAKE_CURRENT_LIST_DIR}/device_mode.c
 	${CMAKE_CURRENT_LIST_DIR}/usb_descriptors.c
+	${CMAKE_CURRENT_LIST_DIR}/usb_midi_host.c
+	${CMAKE_CURRENT_LIST_DIR}/usb_midi_host_app_driver.c
 )
 
 target_compile_options(${CARD_NAME} PRIVATE -Wdouble-promotion -Wfloat-conversion -Wall -Wextra)
@@ -72,6 +75,7 @@ target_link_options(${CARD_NAME} PRIVATE -Wl,--print-memory-usage)
 
 option(MLR_PERF_PROFILING "Enable debugger-readable performance counters" OFF)
 option(MONOME_WS_FORCE_8X8_MONOBRIGHT "Force modern mext grids to behave like an 8x8 binary monobright grid for testing" OFF)
+option(MLR_LP_OPEN_FIRST_MIDI_PORT "Launchpad: open the first MIDI interface instead of the standard second port" OFF)
 option(CARD_STEREO "Deprecated; ignored because MLRws now builds one dual-mono firmware" OFF)
 mark_as_advanced(CARD_STEREO)
 
@@ -90,6 +94,7 @@ target_compile_definitions(${CARD_NAME} PRIVATE
 	MLR_SECTOR_SIZE=${MLR_FLASH_SECTOR_BYTES}
 	$<$<BOOL:${MONOME_WS_FORCE_8X8_MONOBRIGHT}>:MONOME_WS_FORCE_8X8_MONOBRIGHT=1>
 	$<$<BOOL:${MLR_PERF_PROFILING}>:MLR_PERF_PROFILING>
+	$<$<BOOL:${MLR_LP_OPEN_FIRST_MIDI_PORT}>:USB_MIDI_HOST_SKIP_FIRST_INTERFACE=0>
 )
 
 target_include_directories(${CARD_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
