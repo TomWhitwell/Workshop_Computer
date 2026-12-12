@@ -488,7 +488,8 @@ void ComputerCard::core0_loop() {
         
             // relative time equals sound_ticks
             // end audio frame
-            bool stereo = apu.end_frame(sound_ticks);
+			constexpr bool stereo = true;
+			apu.end_frame(sound_ticks);
             buf.end_frame(sound_ticks,stereo);
 
             // by the definition of SOUND_TICKS, samples available should be at least AUDIO_BLOCK

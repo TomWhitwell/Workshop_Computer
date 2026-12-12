@@ -64,7 +64,7 @@ void init_gb_freq_lut();
 extern int16_t freq_to_mv[];
 
 // LUT for pitch shift knob
-extern uint32_t pitch_table[];
+extern const uint16_t pitch_table[];
 
 // LU function, transpose -5 to 0 octaves based on knob, int math for speed
 inline __attribute__((always_inline)) 

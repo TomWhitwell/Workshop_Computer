@@ -174,5 +174,12 @@ const blargg_err_t blargg_success = 0;
 	#endif
 #endif
 
+
+#if __GNUC__ >= 3
+#define BLARGG_DEPRECATED __attribute__((deprecated))
+#else
+#define BLARGG_DEPRECATED
+#endif
+
 #endif
 

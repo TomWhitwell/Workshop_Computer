@@ -1,462 +1,677 @@
-
-// Gb_Snd_Emu 0.1.4. http://www.slack.net/~ant/libs/
-
-extern int pitchshift;
+// Gb_Snd_Emu 0.2.0. http://www.slack.net/~ant/
 
 #include "Gb_Apu.h"
 
-#include <string.h>
-#include <stdint.h>
-
-/* Copyright (C) 2003-2005 Shay Green. This module is free software; you
+/* Copyright (C) 2003-2007 Shay Green. This module is free software; you
 can redistribute it and/or modify it under the terms of the GNU Lesser
 General Public License as published by the Free Software Foundation; either
 version 2.1 of the License, or (at your option) any later version. This
 module is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for
-more details. You should have received a copy of the GNU Lesser General
-Public License along with this module; if not, write to the Free Software
-Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA */
+FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more
+details. You should have received a copy of the GNU Lesser General Public
+License along with this module; if not, write to the Free Software Foundation,
+Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA */
 
-#include BLARGG_SOURCE_BEGIN
+#include "blargg_source.h"
 
-const int trigger = 0x80;
+bool const cgb_02 = false; // enables bug in early CGB units that causes problems in some games
+bool const cgb_05 = false; // enables CGB-05 zombie behavior
 
-// Gb_Osc
+int const trigger_mask   = 0x80;
+int const length_enabled = 0x40;
 
-Gb_Osc::Gb_Osc()
-{
-	output = NULL;
-	outputs [0] = NULL;
-	outputs [1] = NULL;
-	outputs [2] = NULL;
-	outputs [3] = NULL;
-}
+// CHANGED: add for pitchshift
+#include <stdint.h>
+constexpr uint32_t PITCHSHIFT_PRECISION = 14;
+extern int pitchshift;
 
 void Gb_Osc::reset()
 {
-	delay = 0;
+	output   = 0;
 	last_amp = 0;
-	period = 2048;
-	volume = 0;
-	global_volume = 7; // added
-	frequency = 0;
-	length = 0;
-	enabled = false;
-	length_enabled = false;
-	output_select = 3;
-	output = outputs [output_select];
+	delay    = 0;
+	phase    = 0;
+	enabled  = false;
 }
+
+inline void Gb_Osc::update_amp( blip_time_t time, int new_amp )
+{
+	output->set_modified();
+	int delta = new_amp - last_amp;
+	if ( delta )
+	{
+		last_amp = new_amp;
+		med_synth->offset( time, delta, output );
+	}
+}
+
+// Units
 
 void Gb_Osc::clock_length()
 {
-	if ( length_enabled && length )
-		--length;
+	if ( (regs [4] & length_enabled) && length_ctr )
+	{
+		if ( --length_ctr <= 0 )
+			enabled = false;
+	}
 }
 
-void Gb_Osc::write_register( int reg, int value )
+inline int Gb_Env::reload_env_timer()
 {
-	if ( reg == 4 )
-		length_enabled = value & 0x40;
-}
-
-// Gb_Env
-
-void Gb_Env::reset()
-{
-	env_period = 0;
-	env_dir = 0;
-	env_delay = 0;
-	new_volume = 0;
-	Gb_Osc::reset();
-}
-
-Gb_Env::Gb_Env()
-{
+	int raw = regs [2] & 7;
+	env_delay = (raw ? raw : 8);
+	return raw;
 }
 
 void Gb_Env::clock_envelope()
 {
-	if ( env_delay && !--env_delay )
+	if ( env_enabled && --env_delay <= 0 && reload_env_timer() )
 	{
-		env_delay = env_period;
-		if ( env_dir )
+		int v = volume + (regs [2] & 0x08 ? +1 : -1);
+		if ( 0 <= v && v <= 15 )
+			volume = v;
+		else
+			env_enabled = false;
+	}
+}
+
+inline void Gb_Sweep_Square::reload_sweep_timer()
+{
+	sweep_delay = (regs [0] & period_mask) >> 4;
+	if ( !sweep_delay )
+		sweep_delay = 8;
+}
+
+void Gb_Sweep_Square::calc_sweep( bool update )
+{
+	int const shift = regs [0] & shift_mask;
+	int const delta = sweep_freq >> shift;
+	sweep_neg = (regs [0] & 0x08) != 0;
+	int const freq = sweep_freq + (sweep_neg ? -delta : delta);
+
+	if ( freq > 0x7FF )
+	{
+		enabled = false;
+	}
+	else if ( shift && update )
+	{
+		sweep_freq = freq;
+
+		regs [3] = freq & 0xFF;
+		regs [4] = (regs [4] & ~0x07) | (freq >> 8 & 0x07);
+	}
+}
+
+void Gb_Sweep_Square::clock_sweep()
+{
+	if ( --sweep_delay <= 0 )
+	{
+		reload_sweep_timer();
+		if ( sweep_enabled && (regs [0] & period_mask) )
 		{
-			if ( volume < 15 )
-				++volume;
-		}
-		else if ( volume > 0 )
-		{
-			--volume;
+			calc_sweep( true  );
+			calc_sweep( false );
 		}
 	}
 }
 
-void Gb_Env::write_register( int reg, int value )
+int Gb_Wave::access( unsigned addr ) const
 {
-	if ( reg == 2 ) {
-		env_period = value & 7;
-		env_dir = value & 8;
-		volume = new_volume = value >> 4;
+	if ( enabled && mode != Gb_Apu::mode_agb )
+	{
+		addr = phase & (bank_size - 1);
+		if ( mode == Gb_Apu::mode_dmg )
+		{
+			addr++;
+			if ( delay > clk_mul )
+				return -1; // can only access within narrow time window while playing
+		}
+		addr >>= 1;
 	}
-	else if ( reg == 4 && (value & trigger) ) {
-		env_delay = env_period;
-		volume = new_volume;
+	return addr & 0x0F;
+}
+
+// write_register
+
+int Gb_Osc::write_trig( int frame_phase, int max_len, int old_data )
+{
+	int data = regs [4];
+
+	if ( (frame_phase & 1) && !(old_data & length_enabled) && length_ctr )
+	{
+		if ( (data & length_enabled) || cgb_02 )
+			length_ctr--;
+	}
+
+	if ( data & trigger_mask )
+	{
 		enabled = true;
-	}
-	Gb_Osc::write_register( reg, value );
-}
-
-// Gb_Square
-
-void Gb_Square::reset()
-{
-	phase = 1;
-	duty = 1;
-	
-	sweep_period = 0;
-	sweep_delay = 0;
-	sweep_shift = 0;
-	sweep_dir = 0;
-	sweep_freq = 0;
-	
-	new_length = 0;
-	
-	Gb_Env::reset();
-}
-
-Gb_Square::Gb_Square()
-{
-	has_sweep = false;
-}
-
-void Gb_Square::clock_sweep()
-{
-	if ( sweep_period && sweep_delay && !--sweep_delay )
-	{
-		sweep_delay = sweep_period;
-		frequency = sweep_freq;
-		
-		period = (2048 - frequency) * 4;
-		
-		int offset = sweep_freq >> sweep_shift;
-		if ( sweep_dir )
-			offset = -offset;
-		sweep_freq += offset;
-		
-		if ( sweep_freq < 0 )
+		if ( !length_ctr )
 		{
-			sweep_freq = 0;
-		}
-		else if ( sweep_freq >= 2048 )
-		{
-			sweep_delay = 0;
-			sweep_freq = 2048; // stop sound output
+			length_ctr = max_len;
+			if ( (frame_phase & 1) && (data & length_enabled) )
+				length_ctr--;
 		}
 	}
+
+	if ( !length_ctr )
+		enabled = false;
+
+	return data & trigger_mask;
 }
 
-void Gb_Square::write_register( int reg, int value )
+inline void Gb_Env::zombie_volume( int old, int data )
 {
-	static unsigned char const duty_table [4] = { 1, 2, 4, 6 };
-	
-	switch ( reg )
+	int v = volume;
+	if ( mode == Gb_Apu::mode_agb || cgb_05 )
 	{
-	case 0:
-		sweep_period = (value >> 4) & 7; // changed
-		sweep_shift = value & 7;
-		sweep_dir = value & 0x08;
-		break;
-	
-	case 1:
-		new_length = length = 64 - (value & 0x3f);
-		duty = duty_table [value >> 6];
-		break;
-	
-	case 3:
-		frequency = (frequency & ~0xFF) + value;
-		length = new_length;
-		break;
-	
-	case 4:
-		frequency = (value & 7) * 0x100 + (frequency & 0xFF);
-		length = new_length;
-		if ( value & trigger )
+		// CGB-05 behavior, very close to AGB behavior as well
+		if ( (old ^ data) & 8 )
 		{
-			sweep_freq = frequency;
-			if ( has_sweep && sweep_period && sweep_shift )
+			if ( !(old & 8) )
 			{
-				sweep_delay = 1;
-				clock_sweep();
+				v++;
+				if ( old & 7 )
+					v++;
 			}
+
+			v = 16 - v;
 		}
-		break;
-	}
-	
-	period = (2048 - frequency) * 4;
-	
-	Gb_Env::write_register( reg, value );
-}
-
-void Gb_Square::run( gb_time_t time, gb_time_t end_time )
-{
-	uint32_t period_scaled = (pitchshift * (uint32_t)period)>>15; 
-
-	// to do: when frequency goes above 20000 Hz output should actually be 1/2 volume
-	// rather than 0
-	
-	if ( !enabled || (!length && length_enabled) || !volume || sweep_freq == 2048 ||
-			!frequency || period < 27 )
-	{
-		if ( last_amp )
+		else if ( (old & 0x0F) == 8 )
 		{
-			synth->offset( time, -last_amp, output );
-			last_amp = 0;
+			v++;
 		}
-		delay = 0;
 	}
 	else
 	{
-		int amp = (phase < duty) ? volume : -volume;
-		amp *= global_volume;
-		if ( amp != last_amp )
+		// CGB-04&02 behavior, very close to MGB behavior as well
+		if ( !(old & 7) && env_enabled )
+			v++;
+		else if ( !(old & 8) )
+			v += 2;
+
+		if ( (old ^ data) & 8 )
+			v = 16 - v;
+	}
+	volume = v & 0x0F;
+}
+
+bool Gb_Env::write_register( int frame_phase, int reg, int old, int data )
+{
+	int const max_len = 64;
+
+	switch ( reg )
+	{
+	case 1:
+		length_ctr = max_len - (data & (max_len - 1));
+		break;
+
+	case 2:
+		if ( !dac_enabled() )
+			enabled = false;
+
+		zombie_volume( old, data );
+
+		if ( (data & 7) && env_delay == 8 )
 		{
-			synth->offset( time, amp - last_amp, output );
-			last_amp = amp;
+			env_delay = 1;
+			clock_envelope(); // TODO: really happens at next length clock
 		}
-		
-		time += delay;
-		if ( time < end_time )
+		break;
+
+	case 4:
+		if ( write_trig( frame_phase, max_len, old ) )
 		{
-			Blip_Buffer* const output = this->output;
-			const int duty = this->duty;
-			int phase = this->phase;
-			amp *= 2;
+			volume = regs [2] >> 4;
+			reload_env_timer();
+			env_enabled = true;
+			if ( frame_phase == 7 )
+				env_delay++;
+			if ( !dac_enabled() )
+				enabled = false;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Gb_Square::write_register( int frame_phase, int reg, int old_data, int data )
+{
+	bool result = Gb_Env::write_register( frame_phase, reg, old_data, data );
+	if ( result )
+		delay = (delay & (4 * clk_mul - 1)) + period();
+	return result;
+}
+
+inline void Gb_Noise::write_register( int frame_phase, int reg, int old_data, int data )
+{
+	if ( Gb_Env::write_register( frame_phase, reg, old_data, data ) )
+	{
+		phase = 0x7FFF;
+		delay += 8 * clk_mul;
+	}
+}
+
+inline void Gb_Sweep_Square::write_register( int frame_phase, int reg, int old_data, int data )
+{
+	if ( reg == 0 && sweep_enabled && sweep_neg && !(data & 0x08) )
+		enabled = false; // sweep negate disabled after used
+
+	if ( Gb_Square::write_register( frame_phase, reg, old_data, data ) )
+	{
+		sweep_freq = frequency();
+		sweep_neg = false;
+		reload_sweep_timer();
+		sweep_enabled = (regs [0] & (period_mask | shift_mask)) != 0;
+		if ( regs [0] & shift_mask )
+			calc_sweep( false );
+	}
+}
+
+void Gb_Wave::corrupt_wave()
+{
+	int pos = ((phase + 1) & (bank_size - 1)) >> 1;
+	if ( pos < 4 )
+		wave_ram [0] = wave_ram [pos];
+	else
+		for ( int i = 4; --i >= 0; )
+			wave_ram [i] = wave_ram [(pos & ~3) + i];
+}
+
+inline void Gb_Wave::write_register( int frame_phase, int reg, int old_data, int data )
+{
+	int const max_len = 256;
+
+	switch ( reg )
+	{
+	case 0:
+		if ( !dac_enabled() )
+			enabled = false;
+		break;
+
+	case 1:
+		length_ctr = max_len - data;
+		break;
+
+	case 4:
+		bool was_enabled = enabled;
+		if ( write_trig( frame_phase, max_len, old_data ) )
+		{
+			if ( !dac_enabled() )
+				enabled = false;
+			else if ( mode == Gb_Apu::mode_dmg && was_enabled &&
+					(unsigned) (delay - 2 * clk_mul) < 2 * clk_mul )
+				corrupt_wave();
+
+			phase = 0;
+			delay    = period() + 6 * clk_mul;
+		}
+	}
+}
+
+void Gb_Apu::write_osc( int index, int reg, int old_data, int data )
+{
+	reg -= index * 5;
+	switch ( index )
+	{
+	case 0: square1.write_register( frame_phase, reg, old_data, data ); break;
+	case 1: square2.write_register( frame_phase, reg, old_data, data ); break;
+	case 2: wave   .write_register( frame_phase, reg, old_data, data ); break;
+	case 3: noise  .write_register( frame_phase, reg, old_data, data ); break;
+	}
+}
+
+// Synthesis
+
+void Gb_Square::run( blip_time_t time, blip_time_t end_time )
+{
+	// Calc duty and phase
+	static byte const duty_offsets [4] = { 1, 1, 3, 7 };
+	static byte const duties       [4] = { 1, 2, 4, 6 };
+	int const duty_code = regs [1] >> 6;
+	int duty_offset = duty_offsets [duty_code];
+	int duty = duties [duty_code];
+	if ( mode == Gb_Apu::mode_agb )
+	{
+		// AGB uses inverted duty
+		duty_offset -= duty;
+		duty = 8 - duty;
+	}
+	int ph = (this->phase + duty_offset) & 7;
+
+	// Determine what will be generated
+	int vol = 0;
+	Blip_Buffer* const out = this->output;
+	if ( out )
+	{
+		int amp = dac_off_amp;
+		if ( dac_enabled() )
+		{
+			if ( enabled )
+				vol = this->volume;
+
+			amp = -dac_bias;
+			if ( mode == Gb_Apu::mode_agb )
+				amp = -(vol >> 1);
+
+			// Play inaudible frequencies as constant amplitude
+			if ( frequency() >= 0x7FA && delay < 32 * clk_mul )
+			{
+				amp += (vol * duty) >> 3;
+				vol = 0;
+			}
+
+			if ( ph < duty )
+			{
+				amp += vol;
+				vol = -vol;
+			}
+		}
+		update_amp( time, amp );
+	}
+
+	// Generate wave
+	time += delay;
+	if ( time < end_time )
+	{
+		//int const per = this->period();
+        int32_t const per = (pitchshift * (int32_t)this->period()) >> PITCHSHIFT_PRECISION; // CHANGED
+
+		if ( !vol )
+		{
+			// Maintain phase when not playing
+			int count = (end_time - time + per - 1) / per;
+			ph += count; // will be masked below
+			time += (blip_time_t) count * per;
+		}
+		else
+		{
+			// Output amplitude transitions
+			int delta = vol;
 			do
 			{
-				phase = (phase + 1) & 7;
-				if ( phase == 0 || phase == duty )
+				ph = (ph + 1) & 7;
+				if ( ph == 0 || ph == duty )
 				{
-					amp = -amp;
-					synth->offset_inline( time, amp, output );
+					good_synth->offset_inline( time, delta, out );
+					delta = -delta;
 				}
-				//time += period;
-				time += period_scaled;
+				time += per;
 			}
 			while ( time < end_time );
-			
-			this->phase = phase;
-			last_amp = amp >> 1;
+
+			if ( delta != vol )
+				last_amp -= delta;
 		}
-		delay = time - end_time;
+		this->phase = (ph - duty_offset) & 7;
 	}
+	delay = time - end_time;
 }
 
-
-// Gb_Wave
-
-void Gb_Wave::reset()
+// Quickly runs LFSR for a large number of clocks. For use when noise is generating
+// no sound.
+static unsigned run_lfsr( unsigned s, unsigned mask, int count )
 {
-	volume_shift = 0;
-	wave_pos = 0;
-	new_length = 0;
-	memset( wave, 0, sizeof wave );
-	Gb_Osc::reset();
-}
+	bool const optimized = true; // set to false to use only unoptimized loop in middle
 
-Gb_Wave::Gb_Wave() {
-}
+	// optimization used in several places:
+	// ((s & (1 << b)) << n) ^ ((s & (1 << b)) << (n + 1)) = (s & (1 << b)) * (3 << n)
 
-void Gb_Wave::write_register( int reg, int value )
-{
-	switch ( reg )
+	if ( mask == 0x4000 && optimized )
 	{
-	case 0:
-		new_enabled = value & 0x80;
-		enabled &= new_enabled;
-		break;
-	
-	case 1:
-		new_length = length = 256 - value;
-		break;
-	
-	case 2:
-		volume = ((value >> 5) & 3);
-		volume_shift = (volume - 1) & 7; // silence = 7
-		break;
-	
-	case 3:
-		frequency = (frequency & ~0xFF) + value;
-		break;
-	
-	case 4:
-		frequency = (value & 7) * 0x100 + (frequency & 0xFF);
-		if ( new_enabled && (value & trigger) )
-		{
-			wave_pos = 0;
-			length = new_length;
-			enabled = true;
-		}
-		break;
+		if ( count >= 32767 )
+			count %= 32767;
+
+		// Convert from Fibonacci to Galois configuration,
+		// shifted left 1 bit
+		s ^= (s & 1) * 0x8000;
+
+		// Each iteration is equivalent to clocking LFSR 255 times
+		while ( (count -= 255) > 0 )
+			s ^= ((s & 0xE) << 12) ^ ((s & 0xE) << 11) ^ (s >> 3);
+		count += 255;
+
+		// Each iteration is equivalent to clocking LFSR 15 times
+		// (interesting similarity to single clocking below)
+		while ( (count -= 15) > 0 )
+			s ^= ((s & 2) * (3 << 13)) ^ (s >> 1);
+		count += 15;
+
+		// Remaining singles
+		while ( --count >= 0 )
+			s = ((s & 2) * (3 << 13)) ^ (s >> 1);
+
+		// Convert back to Fibonacci configuration
+		s &= 0x7FFF;
 	}
-	
-	period = (2048 - frequency) * 2;
-	
-	Gb_Osc::write_register( reg, value );
-}
-
-void Gb_Wave::run( gb_time_t time, gb_time_t end_time )
-{
-	uint32_t period_scaled = (pitchshift * (uint32_t)period)>>15; 
-
-	// to do: when frequency goes above 20000 Hz output should actually be 1/2 volume
-	// rather than 0
-	if ( !enabled || (!length && length_enabled) || !volume || !frequency || period < 7 )
+	else if ( count < 8 || !optimized )
 	{
-		if ( last_amp ) {
-			synth->offset( time, -last_amp, output );
-			last_amp = 0;
-		}
-		delay = 0;
+		// won't fully replace upper 8 bits, so have to do the unoptimized way
+		while ( --count >= 0 )
+			s = (s >> 1 | mask) ^ (mask & (0 - ((s - 1) & 2)));
 	}
 	else
 	{
-		int const vol_factor = global_volume * 2;
-		
-		// wave data or shift may have changed
-		int diff = (wave [wave_pos] >> volume_shift) * vol_factor - last_amp;
-		if ( diff )
+		if ( count > 127 )
 		{
-			last_amp += diff;
-			synth->offset( time, diff, output );
+			count %= 127;
+			if ( !count )
+				count = 127; // must run at least once
 		}
-		
-		time += delay;
-		if ( time < end_time )
+
+		// Need to keep one extra bit of history
+		s = s << 1 & 0xFF;
+
+		// Convert from Fibonacci to Galois configuration,
+		// shifted left 2 bits
+		s ^= (s & 2) * 0x80;
+
+		// Each iteration is equivalent to clocking LFSR 7 times
+		// (interesting similarity to single clocking below)
+		while ( (count -= 7) > 0 )
+			s ^= ((s & 4) * (3 << 5)) ^ (s >> 1);
+		count += 7;
+
+		// Remaining singles
+		while ( --count >= 0 )
+			s = ((s & 4) * (3 << 5)) ^ (s >> 1);
+
+		// Convert back to Fibonacci configuration and
+		// repeat last 8 bits above significant 7
+		s = (s << 7 & 0x7F80) | (s >> 1 & 0x7F);
+	}
+
+	return s;
+}
+
+void Gb_Noise::run( blip_time_t time, blip_time_t end_time )
+{
+	// Determine what will be generated
+	int vol = 0;
+	Blip_Buffer* const out = this->output;
+	if ( out )
+	{
+		int amp = dac_off_amp;
+		if ( dac_enabled() )
 		{
-			int const volume_shift = this->volume_shift;
-		 	int wave_pos = this->wave_pos;
-		 	
+			if ( enabled )
+				vol = this->volume;
+
+			amp = -dac_bias;
+			if ( mode == Gb_Apu::mode_agb )
+				amp = -(vol >> 1);
+
+			if ( !(phase & 1) )
+			{
+				amp += vol;
+				vol = -vol;
+			}
+		}
+
+		// AGB negates final output
+		if ( mode == Gb_Apu::mode_agb )
+		{
+			vol = -vol;
+			amp    = -amp;
+		}
+
+		update_amp( time, amp );
+	}
+
+	// Run timer and calculate time of next LFSR clock
+	static byte const period1s [8] = { 1, 2, 4, 6, 8, 10, 12, 14 };
+	int const period1 = period1s [regs [3] & 7] * clk_mul;
+	{
+		int extra = (end_time - time) - delay;
+		int const per2 = this->period2();
+		time += delay + ((divider ^ (per2 >> 1)) & (per2 - 1)) * period1;
+
+		int count = (extra < 0 ? 0 : (extra + period1 - 1) / period1);
+		divider = (divider - count) & period2_mask;
+		delay = count * period1 - extra;
+	}
+
+	// Generate wave
+	if ( time < end_time )
+	{
+		unsigned const mask = this->lfsr_mask();
+		unsigned bits = this->phase;
+
+		//int per = period2( period1 * 8 );
+        if ( period2_index() >= 0xE )
+		{
+			time = end_time;
+		}
+		else if ( !vol )
+		{
+            int32_t const per = ((pitchshift >> (PITCHSHIFT_PRECISION - 9)) * (int32_t)period2(period1 * 8)) >> 9; //CHANGED
+		
+			// Maintain phase when not playing
+			int count = (end_time - time + per - 1) / per;
+			time += (blip_time_t) count * per;
+			bits = run_lfsr( bits, ~mask, count );
+		}
+		else
+		{
+            int32_t const per = ((pitchshift >> (PITCHSHIFT_PRECISION - 9)) * (int32_t)period2(period1 * 8)) >> 9; //CHANGED
+		
+			// Output amplitude transitions
+			int delta = -vol;
 			do
 			{
-				wave_pos = unsigned (wave_pos + 1) % wave_size;
-				int amp = (wave [wave_pos] >> volume_shift) * vol_factor;
-				int delta = amp - last_amp;
+				unsigned changed = bits + 1;
+				bits = bits >> 1 & mask;
+				if ( changed & 2 )
+				{
+					bits |= ~mask;
+					delta = -delta;
+					med_synth->offset_inline( time, delta, out );
+				}
+				time += per;
+			}
+			while ( time < end_time );
+
+			if ( delta == vol )
+				last_amp += delta;
+		}
+		this->phase = bits;
+	}
+}
+
+void Gb_Wave::run( blip_time_t time, blip_time_t end_time )
+{
+	// Calc volume
+	static byte const volumes [8] = { 0, 4, 2, 1, 3, 3, 3, 3 };
+	int const volume_shift = 2;
+	int const volume_idx = regs [2] >> 5 & (agb_mask | 3); // 2 bits on DMG/CGB, 3 on AGB
+	int const volume_mul = volumes [volume_idx];
+
+	// Determine what will be generated
+	int playing = false;
+	Blip_Buffer* const out = this->output;
+	if ( out )
+	{
+		int amp = dac_off_amp;
+		if ( dac_enabled() )
+		{
+			// Play inaudible frequencies as constant amplitude
+			amp = 8 << 4; // really depends on average of all samples in wave
+
+			// if delay is larger, constant amplitude won't start yet
+			if ( frequency() <= 0x7FB || delay > 15 * clk_mul )
+			{
+				if ( volume_mul )
+					playing = (int) enabled;
+
+				amp = (sample_buf << (phase << 2 & 4) & 0xF0) * playing;
+			}
+
+			amp = ((amp * volume_mul) >> (volume_shift + 4)) - dac_bias;
+		}
+		update_amp( time, amp );
+	}
+
+	// Generate wave
+	time += delay;
+	if ( time < end_time )
+	{
+		byte const* wave = this->wave_ram;
+
+		// wave size and bank
+		int const size20_mask = 0x20;
+		int const flags = regs [0] & agb_mask;
+		int const wave_mask = (flags & size20_mask) | 0x1F;
+		int swap_banks = 0;
+		if ( flags & bank40_mask )
+		{
+			swap_banks = flags & size20_mask;
+			wave += bank_size/2 - (swap_banks >> 1);
+		}
+
+		int ph = this->phase ^ swap_banks;
+		ph = (ph + 1) & wave_mask; // pre-advance
+
+		//int const per = this->period();
+        int32_t const per = (pitchshift * (int32_t)this->period()) >> PITCHSHIFT_PRECISION; // CHANGED
+		if ( !playing )
+		{
+			// Maintain phase when not playing
+			int count = (end_time - time + per - 1) / per;
+			ph += count; // will be masked below
+			time += (blip_time_t) count * per;
+		}
+		else
+		{
+			// Output amplitude transitions
+			int lamp = this->last_amp + dac_bias;
+			do
+			{
+				// Extract nybble
+				int nybble = wave [ph >> 1] << (ph << 2 & 4) & 0xF0;
+				ph = (ph + 1) & wave_mask;
+
+				// Scale by volume
+				int amp = (nybble * volume_mul) >> (volume_shift + 4);
+
+				int delta = amp - lamp;
 				if ( delta )
 				{
-					last_amp = amp;
-					synth->offset_inline( time, delta, output );
+					lamp = amp;
+					med_synth->offset_inline( time, delta, out );
 				}
-				time += period_scaled;
+				time += per;
 			}
 			while ( time < end_time );
-			
-			this->wave_pos = wave_pos;
+			this->last_amp = lamp - dac_bias;
 		}
-		delay = time - end_time;
+		ph = (ph - 1) & wave_mask; // undo pre-advance and mask position
+
+		// Keep track of last byte read
+		if ( enabled )
+			sample_buf = wave [ph >> 1];
+
+		this->phase = ph ^ swap_banks; // undo swapped banks
 	}
+	delay = time - end_time;
 }
-
-
-// Gb_Noise
-
-void Gb_Noise::reset()
-{
-	bits = 1;
-	tap = 14;
-	Gb_Env::reset();
-}
-
-Gb_Noise::Gb_Noise() {
-}
-
-void Gb_Noise::write_register( int reg, int value )
-{
-	if ( reg == 1 ) {
-		new_length = length = 64 - (value & 0x3f);
-	}
-	else if ( reg == 2 ) {
-		// based on VBA code, noise is the only exception to the envelope code
-		// while the volume level here is applied when the channel is enabled,
-		// current volume is only affected by writes to this register if volume
-		// is zero and direction is up... (definitely needs verification)
-		int temp = volume;
-		Gb_Env::write_register( reg, value );
-		if ( ( value & 0xF8 ) != 0 ) volume = temp;
-		return;
-	}
-	else if ( reg == 3 ) {
-		tap = 14 - (value & 8);
-		// noise formula and frequency tested against Metroid 2 and Zelda LA
-		int divisor = (value & 7) * 16;
-		if ( !divisor )
-			divisor = 8;
-		period = divisor << (value >> 4);
-	}
-	else if ( reg == 4 && value & trigger ) {
-		bits = ~0u;
-		length = new_length;
-	}
-	
-	Gb_Env::write_register( reg, value );
-}
-
-#include BLARGG_ENABLE_OPTIMIZER
-
-void Gb_Noise::run( gb_time_t time, gb_time_t end_time )
-{
-	uint32_t period_scaled = ((pitchshift>>7) * (uint32_t)period) >> 8; // this should be safe for uint32_t
-
-	if ( !enabled || (!length && length_enabled) || !volume ) {
-		if ( last_amp ) {
-			synth->offset( time, -last_amp, output );
-			last_amp = 0;
-		}
-		delay = 0;
-	}
-	else
-	{
-		int amp = bits & 1 ? -volume : volume;
-		amp *= global_volume;
-		if ( amp != last_amp ) {
-			synth->offset( time, amp - last_amp, output );
-			last_amp = amp;
-		}
-		
-		time += delay;
-		if ( time < end_time )
-		{
-			Blip_Buffer* const output = this->output;
-			// keep parallel resampled time to eliminate multiplication in the loop
-			const blip_resampled_time_t resampled_period =
-					//output->resampled_duration( period );
-					output->resampled_duration( period_scaled );
-			blip_resampled_time_t resampled_time = output->resampled_time( time );
-			const unsigned mask = ~(1u << tap);
-			unsigned bits = this->bits;
-			amp *= 2;
-			
-			do {
-				unsigned feedback = bits;
-				bits >>= 1;
-				feedback = 1 & (feedback ^ bits);
-				time += period_scaled;
-				bits = (feedback << tap) | (bits & mask);
-				// feedback just happens to be true only when the level needs to change
-				// (the previous and current bits are different)
-				if ( feedback ) {
-					amp = -amp;
-					synth->offset_resampled( resampled_time, amp, output );
-				}
-				resampled_time += resampled_period;
-			}
-			while ( time < end_time );
-			
-			this->bits = bits;
-			last_amp = amp >> 1;
-		}
-		delay = time - end_time;
-	}
-}
-

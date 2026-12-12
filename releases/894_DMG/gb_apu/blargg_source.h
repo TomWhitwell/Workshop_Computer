@@ -62,5 +62,7 @@ inline T max( T x, T y )
 	return x;
 }
 
+typedef unsigned char byte;
+
 #endif
 

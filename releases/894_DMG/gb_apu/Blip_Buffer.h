@@ -102,6 +102,8 @@ public:
 		return t * blip_resampled_time_t (factor_);
 	}
 	
+	void set_modified() {} // CHANGED: compatibility stub
+
 private:
 	// noncopyable
 	Blip_Buffer( const Blip_Buffer& );
