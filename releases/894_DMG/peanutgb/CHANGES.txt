@@ -4,13 +4,13 @@ The following changes were made to peanut_gb.h
 
 line 35-6: add reference to external framebuffer class
 
-line 106: add reference to externally provided framebuffers and pixel colours
+line 106-7: add reference to externally provided framebuffers and pixel colours
 
 line 503-4: add two counters needed for cycle accurate sound emulation
 
-line 700-4: change the palette referece to the externally provided colours
+line 700-4: change the palette references to the externally provided colours
 
-line 1220-55: change the palette referece to the externally provided colours
+line 1220-55: change the palette references to the externally provided colours
 
 line 1492-97: unused internal framebuffers commented out
 
@@ -20,5 +20,8 @@ line 1820-23: replace callback by DMA framebuffer write
 
 line 1830: force inlining, just to be sure
 
-line 3317-27: increment the counter for needed for audio cycle accuracy
+line 2544-2555: corrections to within-scanline calculations, more cycle accurate?
 
+line 3320-30: increment the counter for needed for audio cycle accuracy, also clamp it to the max frame length
+
+line 3584-3644: increase accuracy in scheduler cycle count when halted, more cycle accurate?

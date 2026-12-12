@@ -2541,15 +2541,18 @@ static inline __attribute__((always_inline)) void __gb_step_cpu(struct gb_s *gb)
 			 * mode 1. */
 			if ((gb->hram_io[IO_STAT] & STAT_MODE) == IO_STAT_MODE_HBLANK)
 			{
-				lcd_cycles = LCD_MODE0_HBLANK_MAX_DRUATION - gb->counter.lcd_count;
+				//lcd_cycles = LCD_MODE0_HBLANK_MAX_DRUATION - gb->counter.lcd_count; //CHANGED cycle_accuracy?
+				lcd_cycles = LCD_LINE_CYCLES - gb->counter.lcd_count;
 			}
 			else if ((gb->hram_io[IO_STAT] & STAT_MODE) == IO_STAT_MODE_OAM_SCAN)
 			{
-				lcd_cycles = LCD_MODE3_LCD_DRAW_MIN_DURATION - gb->counter.lcd_count;
+				//lcd_cycles = LCD_MODE3_LCD_DRAW_MIN_DURATION - gb->counter.lcd_count; //CHANGED cycle_accuracy?
+				lcd_cycles = LCD_MODE2_OAM_SCAN_END - gb->counter.lcd_count;
 			}
 			else if ((gb->hram_io[IO_STAT] & STAT_MODE) == IO_STAT_MODE_LCD_DRAW)
 			{
-				lcd_cycles = LCD_MODE0_HBLANK_MAX_DRUATION - gb->counter.lcd_count;
+				//lcd_cycles = LCD_MODE0_HBLANK_MAX_DRUATION - gb->counter.lcd_count; //CHANGED cycle_accuracy?
+				lcd_cycles = LCD_MODE3_LCD_DRAW_END - gb->counter.lcd_count;			
 			}
 			else
 			{
@@ -3560,8 +3563,10 @@ static inline __attribute__((always_inline)) void __gb_step_cpu(struct gb_s *gb)
 				gb->hram_io[IO_IF] |= LCDC_INTR;
 
 			/* If halted immediately, jump from OAM Scan to LCD Draw. */
-			if (gb->counter.lcd_count < LCD_MODE0_HBLANK_MAX_DRUATION)
-				inst_cycles = LCD_MODE0_HBLANK_MAX_DRUATION - gb->counter.lcd_count;
+			//if (gb->counter.lcd_count < LCD_MODE0_HBLANK_MAX_DRUATION)
+			//	inst_cycles = LCD_MODE0_HBLANK_MAX_DRUATION - gb->counter.lcd_count;
+			if (gb->counter.lcd_count < LCD_MODE0_HBLANK_END) 
+    			inst_cycles = LCD_MODE0_HBLANK_END - gb->counter.lcd_count; // CHANGED for cycle accuracy?
 		}
 		/* Go from Mode 2 (OAM Scan) to Mode 3 (LCD Draw). */
 		else if((gb->hram_io[IO_STAT] & STAT_MODE) == IO_STAT_MODE_OAM_SCAN &&
@@ -3576,6 +3581,67 @@ static inline __attribute__((always_inline)) void __gb_step_cpu(struct gb_s *gb)
 			if (gb->counter.lcd_count < LCD_MODE3_LCD_DRAW_MIN_DURATION)
 				inst_cycles = LCD_MODE3_LCD_DRAW_MIN_DURATION - gb->counter.lcd_count;
 		}
+		/* CHANGED for cycle accuracy?
+		// ADDED Schedule the next event while the CPU remains halted. */
+		if (gb->gb_halt && (gb->hram_io[IO_IF] & gb->hram_io[IO_IE]) == 0)
+		{
+			int_fast16_t next_cycles = INT_FAST16_MAX;
+
+			/* Serial event */
+			if (gb->hram_io[IO_SC] & SERIAL_SC_TX_START)
+			{
+				int cycles = SERIAL_CYCLES - gb->counter.serial_count;
+				if (cycles < next_cycles) next_cycles = cycles;
+					
+			}
+
+			/* Timer event */
+			if (gb->hram_io[IO_TAC] & IO_TAC_ENABLE_MASK)
+			{
+				int cycles = TAC_CYCLES[gb->hram_io[IO_TAC] & IO_TAC_RATE_MASK] - gb->counter.tima_count;
+
+				if (cycles < next_cycles) next_cycles = cycles;
+			}
+
+			/* LCD event */
+			if (gb->hram_io[IO_LCDC] & LCDC_ENABLE)
+			{
+				int cycles;
+
+				switch (gb->hram_io[IO_STAT] & STAT_MODE)
+				{
+					case IO_STAT_MODE_HBLANK:
+						cycles = LCD_LINE_CYCLES - gb->counter.lcd_count;
+						break;
+
+					case IO_STAT_MODE_OAM_SCAN:
+						cycles = LCD_MODE2_OAM_SCAN_END - gb->counter.lcd_count;
+						break;
+
+					case IO_STAT_MODE_LCD_DRAW:
+						cycles = LCD_MODE3_LCD_DRAW_END - gb->counter.lcd_count;
+						break;
+
+					default: /* VBlank */
+						cycles = LCD_LINE_CYCLES - gb->counter.lcd_count;
+						break;
+				}
+
+				if (cycles < next_cycles) next_cycles = cycles;
+
+			}
+
+			if (next_cycles <= 0) next_cycles = 4;
+
+			// this is needed to yield back control to the frontend
+			// when stuck in halt and no interruts will make peanut exit the loop
+			if (next_cycles == INT_FAST16_MAX) {
+				gb->gb_halt = true;
+				return;
+			}
+
+			inst_cycles = (uint_fast16_t)next_cycles;
+		} // END ADDED
 	} while(gb->gb_halt && (gb->hram_io[IO_IF] & gb->hram_io[IO_IE]) == 0);
 	/* If halted, loop until an interrupt occurs. */
 }
