@@ -28,20 +28,23 @@ tags:
 
 summary: |
   Plates is a tribute to Mutable Instruments Plaits and Émilie Gillet's work:
-  a direct fixed-point port of six Plaits engines to the Workshop Computer.
-  It is a compact, pitched cross-section of Plaits, not a replacement for the
-  full module. The six tonal engines cover Waveshaping, 2-op FM, Swarm, Chords,
-  Wavetable and Virtual Analog.
+  a direct fixed-point port of six pitched Plaits engines to the Workshop
+  Computer. It is a compact, playable cross-section of Plaits, not a replacement
+  for the full module. The six tonal models are Waveshaping, 2-op FM, Swarm,
+  Chords, Wavetable and Virtual Analog. Together they cover analog, waveshaping,
+  FM, wavetable, chord and swarm synthesis.
 
-  Plates runs on the stock Workshop Computer at 192 MHz with no overclock. One
-  bank of six LEDs selects the models. Main/X/Y control Harmonics/Timbre/Morph.
-  CV In 1 is V/Oct, CV In 2 adds to Timbre, Audio In 1 adds to Harmonics, Audio
-  In 2 adds to Morph, and Pulse In 1 triggers the internal LPG. Pulse In 2
-  advances to the next model. Audio Out 1/2 carry the model's OUT and AUX. CV
-  Out 1 is the LPG envelope, CV Out 2 is pitch, and Pulse Out 1 is the gate.
+  Plates runs on the stock Workshop Computer at 192 MHz with no overclock. The
+  lit LED shows the current model, and tapping Down advances through the bank.
+  Main/X/Y control Harmonics/Timbre/Morph. Patch pitch CV to CV In 1 and gates
+  or triggers to Pulse In 1; Pulse In 2 advances the model. Each model has a
+  main OUT and a related AUX voice on Audio Out 1/2. CV Out 1 follows the LPG
+  envelope, CV Out 2 carries the played pitch, and Pulse Out 1 is the gate.
 
-  Settings (root note, fine tune, LPG decay, last model) are saved to the
-  program card. Knobs use first-move gating when switching between play and
+  Audio In 1 adds control-rate modulation to Harmonics, Audio In 2 does the same
+  for Morph, and CV In 2 adds to Timbre: useful for LFOs, envelopes and
+  sequencers. Settings (root note, fine tune, LPG decay and last model) are
+  saved to the program card. Knobs use first-move gating between play and
   settings: a knob is ignored until moved, then applies its current position.
 
 panel:
