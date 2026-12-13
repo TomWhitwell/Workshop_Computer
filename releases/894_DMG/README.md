@@ -46,7 +46,7 @@ Eject the virtual flash drive to finish the operation! At this point the worksho
 * (With a keyboard attached) ESC saves the content of battery RAM to the workshop computer card. The workshop computer SRAM has no battery (obviously), so if you don't do this the emulator's RAM contents will be lost on restart.
 
 ## Implementation
-This card runs the computer at 192 MHz. ROM images are stored in the QSPI flash. A copy of the battery RAM is also stored in flash and copied to SRAM on startup. Peanut_gb.h (V1.3.0) runs on core 1 and the Blargg sound APU emulation (V0.2.0, with zombie mode needed for LSDJ) runs on core 0 together with the audio callback. Video output is off-loaded to DMA. Both peanut_gb.h and the Blargg library have been slightly modified for better performance on the workshop computer hardware, I did my best to document the changes.
+This card runs the computer at 192 MHz. ROM images are stored in the QSPI flash. A copy of the battery RAM is also stored in flash and copied to SRAM on startup. The card uses the ComputerCard.h framework by Chris Johnson. Peanut_gb.h (V1.3.0) runs on core 1 and the Blargg sound APU emulation (V0.2.0, includes zombie mode needed for LSDJ) runs on core 0 together with the audio callback. Video output is off-loaded to DMA. Both peanut_gb.h and the Blargg library have been slightly modified for better performance on the workshop computer hardware, I did my best to document the changes.
 
 The cores exchange sound events through a FIFO channel using an exact audio timestamp. This makes the timing of the audio emulation more or less cycle-accurate and allows, for example, sample playback in LSDJ. Nevertheless, some limitations exist. Peanut_gb.h has a clear focus on speed above accuracy, which means audio timing is in some cases not 100% cycle-accurate. I made some experimental modifications in order to improve the accuracy of the cycle count per video frame, which is important for audio timing.
 
@@ -56,8 +56,8 @@ LLM disclaimer: I did not use AI to write any substantive portion of the code I 
 This project is licensed under the GNU General Public License (GPL). Some individual components may be subject to their own licenses. See the LICENSE files in the project root and its subdirectories for details.
 
 ## Version and future
-V0.1 - initial version
-V0.2 - backport blargg Gb_Snd_Emu v0.2.0, which implements APU audio quirks needed for recent LSDJ versions
+- V0.1 - initial version
+- V0.2 - backport blargg Gb_Snd_Emu v0.2.0, which implements APU audio quirks needed for recent LSDJ versions
 
 Future work:
 - Allow bigger roms on 16MB cards
