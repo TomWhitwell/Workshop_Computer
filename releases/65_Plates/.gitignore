@@ -1,0 +1,12 @@
+build/
+build-*/
+build-host-*
+.DS_Store
+*.elf
+*.bin
+*.map
+*.dis
+va_a4.wav
+wt_a4.wav
+macro_*.wav
+build-host-macro*
