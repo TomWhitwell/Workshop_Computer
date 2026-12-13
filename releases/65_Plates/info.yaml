@@ -1,0 +1,126 @@
+draft: false
+Name: Plates
+short-description: A six-model tribute to Mutable Instruments Plaits, ported to the Workshop Computer.
+Language: C++ (Pico SDK + ComputerCard)
+Creator: Joep Vermaat
+Version: 1.4.0
+Status: Released
+License: MIT
+contact:
+  email: joep@joep-i.nl
+  website: https://codeberg.org/johantv/
+date-created: 2026-12-06
+date-updated: 2026-12-13
+
+uf2:
+  - path: uf2/plates.uf2
+    name: Plates 1.4.0
+    flash_size: 2mb
+
+tags:
+  - synthesizer
+  - oscillator
+  - wavetable
+  - fm
+  - chords
+  - macro-oscillator
+  - eurorack
+
+summary: |
+  Plates is a tribute to Mutable Instruments Plaits and Émilie Gillet's work:
+  a direct fixed-point port of six pitched Plaits engines to the Workshop
+  Computer. It is a compact, playable cross-section of Plaits, not a replacement
+  for the full module. The six tonal models are Waveshaping, 2-op FM, Swarm,
+  Chords, Wavetable and Virtual Analog. Together they cover analog, waveshaping,
+  FM, wavetable, chord and swarm synthesis.
+
+  Plates runs on the stock Workshop Computer at 192 MHz with no overclock. The
+  lit LED shows the current model, and tapping Down advances through the bank.
+  Main/X/Y control Harmonics/Timbre/Morph. Patch pitch CV to CV In 1 and gates
+  or triggers to Pulse In 1; Pulse In 2 advances the model. Each model has a
+  main OUT and a related AUX voice on Audio Out 1/2. CV Out 1 follows the LPG
+  envelope, CV Out 2 carries the played pitch, and Pulse Out 1 is the gate.
+
+  Audio In 1 adds control-rate modulation to Harmonics, Audio In 2 does the same
+  for Morph, and CV In 2 adds to Timbre: useful for LFOs, envelopes and
+  sequencers. Settings (root note, fine tune, LPG decay and last model) are
+  saved to the program card. Knobs use first-move gating between play and
+  settings: a knob is ignored until moved, then applies its current position.
+
+panel:
+  inputs:
+    - id: CVIn1
+      name: V/Oct
+      description: Pitch input, 0 V = C4, approximately 1 V/oct
+    - id: CVIn2
+      name: Timbre CV
+      description: Adds to the Timbre knob
+    - id: AudioIn1
+      name: Harmonics CV
+      description: Adds to the Harmonics knob
+    - id: AudioIn2
+      name: Morph CV
+      description: Adds to the Morph knob
+    - id: PulseIn1
+      name: Trigger
+      description: Triggers the internal LPG and decay envelope
+    - id: PulseIn2
+      name: Next Model
+      description: Advances to the next synthesis model on each pulse
+  outputs:
+    - id: AudioOut1
+      name: OUT
+      description: Main model output
+    - id: AudioOut2
+      name: AUX
+      description: Model-dependent secondary output
+    - id: CVOut1
+      name: LPG Envelope
+      description: Envelope-following CV from the internal LPG
+    - id: CVOut2
+      name: Pitch CV
+      description: Current pitch as a MIDI-note CV
+    - id: PulseOut1
+      name: Gate
+      description: High while the internal envelope is open
+
+controls:
+  switch:
+    up:
+      name: Settings
+      description: Main sets the root note, X sets fine tune, and Y sets the LPG decay.
+    middle:
+      name: Play
+      description: Main controls Harmonics, X controls Timbre, and Y controls Morph.
+    down:
+      name: Next Model
+      description: Tap Down to advance one model.
+    tap:
+      name: Next Model
+      description: A quick press and release advances to the next synthesis model.
+  knobs:
+    - when: { z: middle }
+      main:
+        name: Harmonics
+        description: Model-dependent harmonic/spread control
+      x:
+        name: Timbre
+        description: Model-dependent spectral control
+      y:
+        name: Morph
+        description: Model-dependent timbral variation
+    - when: { z: up }
+      main:
+        name: Root Note
+        description: Sets the 0 V note; default C4
+      x:
+        name: Fine Tune
+        description: Fine tuning in cents
+      y:
+        name: LPG Decay
+        description: Decay time of the internal LPG envelope
+  leds:
+    - items:
+        - id: LED0-5
+          name: Model / Root Note
+          description: In play, one LED per model; in settings, a bar graph of the 0 V root note
