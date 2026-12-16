@@ -2,6 +2,6 @@
 The following changes were made to ComputerCard.h
 
 1. add a private core0_loop() method and a hook
-   AudioWorker(). It is defined in core0.h
+   into AudioWorker(). Is is defined in main.cpp
 
 ComputerCard.h is licensed under MIT, see License
