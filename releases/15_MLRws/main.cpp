@@ -3635,9 +3635,13 @@ private:
 		uint32_t master_raw = (uint32_t)mlr_master_level_raw;
 		uint32_t master_segs = ((master_raw * (uint32_t)gw) + 4094u) / 4095u;  /* ceil */
 		if (master_segs > (uint32_t)gw) master_segs = (uint32_t)gw;
+		/* monobright grids (40h, series) show levels <= 7 as off, which hid the
+		 * quiet half of the ramp: light every segment fully there instead */
+		bool levels = grid.supportsLevels();
 		for (uint32_t i = 0; i < master_segs; i++) {
 			int col = (gw - 1) - (int)i;
-			uint8_t g = (uint8_t)(2u + (i * 10u) / (uint32_t)(gw - 1));  /* smooth 2..12 ramp */
+			uint8_t g = levels ? (uint8_t)(2u + (i * 10u) / (uint32_t)(gw - 1))  /* smooth 2..12 ramp */
+			                   : (uint8_t)15;
 			grid.frameLedUnchecked(col, row, g);
 		}
 	}
@@ -3822,7 +3826,9 @@ private:
 						if ((uint8_t)c == cur_slot)
 							grid.frameLedUnchecked(c + 2, row, 14);  /* active level */
 						else if ((uint8_t)c > cur_slot)
-							grid.frameLedUnchecked(c + 2, row, vol_gradient[c]);
+							/* full brightness on monobright grids, where the dim
+							 * end of the gradient would render as off */
+							grid.frameLedUnchecked(c + 2, row, grid.supportsLevels() ? vol_gradient[c] : 12);
 						/* cols above current level stay off */
 					}
 				}
