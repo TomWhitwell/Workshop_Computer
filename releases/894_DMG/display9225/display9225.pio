@@ -1,0 +1,51 @@
+.program spi_encoder
+
+send_data:              ; start send of data block (has offset 0)
+    pull block          ; pulls first word from FIFO 
+    out y, 32           ; .. and put it in Y - should be number of bits to transmit minus 1
+    jmp fifo_wait
+
+send_command:           ; a command has 0x000000CC
+    set pins, 0         ; start with pulling the D/C line low (state 00)
+    pull block          ; pull in the counter
+    out y, 32
+    pull block          ; pull in the command
+    out null, 24        ; throw away first 24 bits
+    jmp bitloop
+
+send_register:          ; a register write has 0x00CCVVVV
+    set pins, 0         ; start with pulling the D/C line low (state 00)
+    pull block          ; pull in the register and value
+    out null, 8         ; throw away the fist 8 bits
+    set y, 23           ; 24 bits remaining, set y is 24 minus 1
+    jmp bitloop
+
+.wrap_target
+fifo_wait:
+    pull block          ; pull in the data
+
+bitloop:
+    set x, 0            ; clear x
+    out x, 1            ; take out the next bit from the OSR and put into x
+    jmp !x zero_bit     ; is x zero or one ?
+
+one_bit:
+    set pins, 2         ; set state 10
+    jmp y-- clock       ; decrement counter y
+    jmp end	
+
+zero_bit:
+    set pins, 1         ; set state 01
+    jmp y-- clock       ; decrement counter y
+    jmp end	
+
+clock:
+    set pins, 3         ; if y non-zero, set state 11 (clock it)
+    jmp !osre bitloop   ; if the out shift register is non-empty, repeat the loop
+.wrap                   ; else wrap to pull in next longword
+
+end:
+    set pins, 3         ; written all bits, state is 01/10 so set state 11 
+    irq 0               ; raise the IRQ flag
+    set pins, 2         ; set state to 10 to create a falling edge for the clock (maybe change to 00?)
+    jmp send_data       ; put PIO in a waiting state, this code does not drain FIFO so do it outside the PIO code before restarting
