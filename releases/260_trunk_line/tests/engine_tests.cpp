@@ -1,6 +1,7 @@
 // Host-side tests for the TRUNK LINE engine (telephone-style panel model).
 // Build: clang++ -std=c++17 -O2 -I. tests/engine_tests.cpp trunk_engine.cpp -o build/engine_tests
 #include "trunk_engine.h"
+#include "clip_logic.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -409,7 +410,7 @@ static void testDialIdleAndNoise()
 	line.in.connected[0] = false;
 	line.in.connected[1] = false;
 	line.boot();
-	line.step(48000 + 52000 + 6 * 19200 + 2000);
+	line.step(48000 + 52000 + 6 * 48000 + 2000);
 	CHECK(line.e.lineState() == LS_ANSWERED);
 	std::vector<int16_t> bed = capture(line, 4000);
 	CHECK(rms(bed, 0, 4000) < 25.0); // quiet hum/hiss, not loud noise
@@ -431,20 +432,20 @@ static void testDialIdleAndNoise()
 	Sim hs;
 	hs.in.switchPos = 2;
 	hs.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
-	hs.in.knobX = 0; // answer at ~213120 samples
+	hs.in.knobX = 0; // 1 s cadence: answer at ~385920 samples
 	hs.in.knobY = 0;
 	hs.in.connected[0] = true;
 	hs.boot();
 	std::vector<int16_t> callOut;
-	callOut.reserve(280000);
-	for (int i = 0; i < 280000; i++) {
+	callOut.reserve(440000);
+	for (int i = 0; i < 440000; i++) {
 		hs.in.audio1 = (int16_t)(sin(2.0 * M_PI * 1000.0 * i / kSampleRate) * 1200.0);
 		hs.step();
 		callOut.push_back(hs.out.audio1);
 	}
 	CHECK(hs.e.lineState() == LS_ANSWERED);
 	double ringPower = goertzelPower(callOut, 120000, 50000, 1000.0);
-	double ansPower = goertzelPower(callOut, 225000, 40000, 1000.0);
+	double ansPower = goertzelPower(callOut, 395000, 40000, 1000.0);
 	CHECK(ringPower < 100.0);   // muted during ringback
 	CHECK(ansPower > 2000.0);   // audible after answer
 	CHECK(ansPower > ringPower * 30.0);
@@ -538,13 +539,17 @@ static void testLineOutcomesAndHandset()
 	Sim a;
 	a.in.switchPos = 2;
 	a.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
-	a.in.knobX = 0; // low cadence: 0.4 s, answer after 3 cycles
+	a.in.knobX = 0; // low cadence: 1 s on/off, answer after 3 cycles
 	a.in.knobY = 0;
 	a.in.connected[0] = true;
 	a.boot();
 	a.step(100000); // dial tone + digits -> ringback
 	CHECK(a.e.lineState() == LS_RINGBACK);
-	a.step(6 * 19200 + 10000);
+	// Low X ringback must not be faster than 1 s on/off: the old 3-cycle
+	// duration (5*19200 after entering ringback) leaves it still ringing.
+	a.step(5 * 19200);
+	CHECK(a.e.lineState() == LS_RINGBACK);
+	a.step(6 * 48000 - 5 * 19200 + 10000);
 	CHECK(a.e.lineState() == LS_ANSWERED);
 	CHECK(a.out.cv2Millivolts == 4000);
 	std::vector<int16_t> outv;
@@ -594,7 +599,7 @@ static void testLineOutcomesAndHandset()
 	n.boot();
 	n.step(96000 + 5000);
 	CHECK(n.e.lineState() == LS_RINGBACK);
-	n.step(2 * 38400 + 5000);
+	n.step(2 * 96000 + 5000);
 	CHECK(n.e.lineState() == LS_ON_HOOK);
 	CHECK(!n.e.offHook());
 	n.step(600000);
@@ -800,7 +805,7 @@ static void testHandsetBandlimitAndNoise()
 		s.in.knobY = yVal;
 		s.in.connected[0] = true;
 		s.boot();
-		s.step(213120 + 2000); // reach ANSWERED (Audio In 1 opens)
+		s.step(385920 + 2000); // reach ANSWERED (Audio In 1 opens)
 		double sumIn = 0, sumOut = 0;
 		for (int i = 0; i < 16000; i++) {
 			int16_t x = (int16_t)(sin(2.0 * M_PI * freq * i / kSampleRate) * 1200.0);
@@ -829,7 +834,7 @@ static void testHandsetBandlimitAndNoise()
 			s.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
 			s.in.knobX = 0;
 			s.boot();
-			s.step(213120 + 2000);
+			s.step(385920 + 2000);
 		} else {
 			s.boot();
 		}
@@ -854,6 +859,257 @@ static void testHandsetBandlimitAndNoise()
 	CHECK(maxYNoise.second > 20.0);
 }
 
+static void testLastTenDialMemory()
+{
+	// Panel gestures roll the newest 10 digits through the array.
+	Sim s;
+	s.in.knobX = xFor(PROTO_DTMF);
+	s.boot();
+	const Digit seq[12] = {
+		DIG_1, DIG_2, DIG_3, DIG_4, DIG_5, DIG_6,
+		DIG_7, DIG_8, DIG_9, DIG_0, DIG_1, DIG_2
+	};
+	for (int i = 0; i < 12; i++) {
+		s.setMain((int16_t)mainDigitVal(seq[i]));
+		s.downTap();
+	}
+	CHECK(s.e.lastDialCount() == 10);
+	const int expect[10] = { 3, 4, 5, 6, 7, 8, 9, 0, 1, 2 };
+	for (int i = 0; i < 10; i++) {
+		CHECK(s.e.lastDialEntry((uint8_t)i).digit == expect[i]);
+		CHECK(s.e.lastDialEntry((uint8_t)i).protocol == PROTO_DTMF);
+	}
+	CHECK(s.e.bufferLength() == 0);
+
+	// Keyboard digits and Pulse In 2 edges also feed it; protocol, rate and
+	// EU/US standard are remembered per digit.
+	Sim p;
+	p.in.knobMain = (int16_t)mainDigitVal(DIG_4);
+	p.in.knobX = xFor(PROTO_PULSE, 12);
+	p.in.knobY = 0;
+	p.boot();
+	p.downTap(); // pulse 4, EU, ~12 pps
+	CHECK(p.e.lastDialCount() == 1);
+	CHECK(p.e.lastDialEntry(0).digit == 4);
+	CHECK(p.e.lastDialEntry(0).protocol == PROTO_PULSE);
+	CHECK_NEAR(p.e.lastDialEntry(0).rateMilliPps / 1000.0, 12.0, 0.1);
+	CHECK(p.e.lastDialEntry(0).standard == STD_EU);
+	p.step(6000);
+
+	p.key(0x17, 0); // t -> US
+	CHECK(p.e.dialStandard() == STD_US);
+	p.key(0x22, 0x02); // Shift+5 -> MF 5, US
+	CHECK(p.e.lastDialCount() == 2);
+	CHECK(p.e.lastDialEntry(1).digit == 5);
+	CHECK(p.e.lastDialEntry(1).protocol == PROTO_MF);
+	CHECK(p.e.lastDialEntry(1).standard == STD_US);
+	p.step(6000);
+
+	// CV In 2 rate offset also captured when a digit is dialled.
+	p.in.connected[3] = true;
+	p.in.cv2 = 2047;
+	p.step(2);
+	p.key(0x23, 0x01); // Ctrl+6 -> pulse 6, faster than 12 pps
+	CHECK(p.e.lastDialCount() == 3);
+	CHECK(p.e.lastDialEntry(2).digit == 6);
+	CHECK(p.e.lastDialEntry(2).protocol == PROTO_PULSE);
+	CHECK(p.e.lastDialEntry(2).rateMilliPps > 14000);
+	CHECK(p.e.lastDialEntry(2).standard == STD_US);
+
+	// Fewer than 10 digits: LINE still dials the fixed 867-5309 default.
+	Sim u;
+	u.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
+	u.in.knobX = 0;
+	u.boot();
+	u.key(0x1E, 0); // typed 1 on DIAL
+	u.key(0x1F, 0); // typed 2 on DIAL
+	CHECK(u.e.lastDialCount() == 2);
+	u.in.switchPos = 2;
+	u.step(1);
+	CHECK(u.e.lineState() == LS_DIAL_TONE);
+	u.step(48000 + 10);
+	CHECK(u.e.lineState() == LS_DIALING);
+	CHECK(u.e.calledLastDigit() == 9); // default 867-5309
+
+	// Exactly 10 stored digits: LINE replays them with their recorded protocols.
+	// First digit is MF 1, so the first tone out of dial tone is MF (700+900),
+	// not the fixed DTMF 1 (697+1209).
+	Sim m;
+	m.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
+	m.in.knobX = xFor(PROTO_DTMF);
+	m.boot();
+	m.key(0x1E, 0x02); // Shift+1 -> MF 1
+	m.key(0x1F, 0);    // 2
+	m.key(0x20, 0);    // 3
+	m.key(0x21, 0);    // 4
+	m.key(0x22, 0);    // 5
+	m.key(0x23, 0);    // 6
+	m.key(0x24, 0);    // 7
+	m.key(0x25, 0);    // 8
+	m.key(0x26, 0);    // 9
+	m.key(0x27, 0);    // 0
+	CHECK(m.e.lastDialCount() == 10);
+	CHECK(m.e.lastDialEntry(0).protocol == PROTO_MF);
+	CHECK(m.e.lastDialEntry(9).digit == 0);
+	m.in.knobX = 0;
+	m.in.switchPos = 2;
+	m.step(1);
+	m.step(48000 + 10);
+	CHECK(m.e.lineState() == LS_DIALING);
+	CHECK(m.e.calledLastDigit() == 0);
+	std::vector<int16_t> first = capture(m, 2500);
+	CHECK(goertzelPower(first, 400, 1600, 900.0) >
+	      goertzelPower(first, 400, 1600, 1209.0) * 6.0);
+
+	// Stored pulse digits replay at their own rate and EU/US standard even though
+	// LINE's X knob (ringback cadence) is somewhere else entirely.
+	Sim r;
+	r.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
+	r.in.knobX = xFor(PROTO_PULSE, 12);
+	r.in.knobY = 0;
+	r.boot();
+	r.key(0x21, 0x01); // Ctrl+4 -> pulse 4, EU, ~12 pps (first stored digit)
+	for (int i = 0; i < 9; i++) {
+		uint8_t usage = (uint8_t)(0x1E + i); // 1..9, append 9 more digits
+		r.key(usage, 0);
+	}
+	CHECK(r.e.lastDialCount() == 10);
+	CHECK(r.e.lastDialEntry(0).digit == 4);
+	CHECK(r.e.lastDialEntry(0).standard == STD_EU);
+	// LINE outcome is already chosen by Main; the stored pulse rate wins over
+	// LINE's X knob (ringback cadence), which is set low here.
+	r.in.knobX = 0;
+	r.in.switchPos = 2;
+	// Skip the 1 s dial tone, then measure the first digit's four break pulses.
+	std::vector<int> riseAt, highLen;
+	bool prev = false;
+	int high = 0;
+	for (int i = 0; i < 70000; i++) {
+		r.step();
+		bool p = r.out.pulse1;
+		if (p && !prev) { riseAt.push_back(i); high = 0; }
+		if (p) high++;
+		if (!p && prev) highLen.push_back(high);
+		prev = p;
+	}
+	CHECK(r.e.lineState() == LS_DIALING);
+	CHECK((int)riseAt.size() >= 4);
+	if (riseAt.size() >= 4 && highLen.size() >= 3) {
+		double per = (double)(riseAt[3] - riseAt[0]) / 3.0;
+		CHECK(per > 3600.0 && per < 4400.0); // ~4000 samples = 12 pps
+		double ratio = (double)highLen[1] / (riseAt[2] - riseAt[1]);
+		CHECK(ratio > 0.64 && ratio < 0.70); // stored EU 33/67, not US
+	}
+	// Keyboard Enter with a non-empty buffer overrides with its own last digit.
+	Sim b;
+	b.boot();
+	b.key(0x1E, 0);
+	b.key(0x1F, 0);
+	b.key(0x20, 0);
+	b.in.switchPos = 2;
+	b.in.knobMain = (int16_t)outcomeVal(OUT_BUSY);
+	b.step(1);
+	b.key(0x28, 0); // Enter on LINE
+	b.step(1);
+	CHECK(b.e.calledLastDigit() == 3);
+}
+
+static void testAnswerClipGating()
+{
+	Sim s;
+	s.in.switchPos = 2;
+	s.in.knobMain = (int16_t)outcomeVal(OUT_ANSWER);
+	s.in.knobX = 0;
+	s.in.knobY = 0;
+	s.in.connected[0] = false;
+	s.boot();
+	s.step(385920 + 2000);
+	CHECK(s.e.lineState() == LS_ANSWERED);
+	uint32_t gen1 = s.e.answeredGeneration();
+	CHECK(gen1 > 0);
+
+	// Clip is heard on Audio Out 1 when Audio In 1 is unpatched.
+	std::vector<int16_t> clip;
+	for (int i = 0; i < 12000; i++) {
+		s.in.answerSample = (int16_t)(sin(2.0 * M_PI * 1000.0 * i / kSampleRate) * 900.0);
+		s.in.answerClipAvailable = true;
+		s.step();
+		clip.push_back(s.out.audio1);
+	}
+	CHECK(rms(clip, 6000, 4000) > 50.0);
+	CHECK(goertzelPower(clip, 6000, 4000, 1000.0) > 1000.0);
+
+	// Hook flash mutes the clip, then it resumes.
+	s.e.pushKey(0x2C, 0, true);
+	s.step(100);
+	s.e.pushKey(0x2C, 0, false);
+	s.step(2);
+	std::vector<int16_t> flash;
+	for (int i = 0; i < 2000; i++) {
+		s.in.answerSample = (int16_t)(sin(2.0 * M_PI * 1000.0 * i / kSampleRate) * 900.0);
+		s.in.answerClipAvailable = true;
+		s.step();
+		flash.push_back(s.out.audio1);
+	}
+	CHECK(rms(flash, 500, 1000) < 5.0);
+	s.step(5000);
+
+	// If Audio In 1 is patched, the clip is ignored and external audio wins.
+	s.in.connected[0] = true;
+	std::vector<int16_t> ext;
+	for (int i = 0; i < 12000; i++) {
+		s.in.audio1 = (int16_t)(sin(2.0 * M_PI * 500.0 * i / kSampleRate) * 1200.0);
+		s.in.answerSample = (int16_t)(sin(2.0 * M_PI * 1700.0 * i / kSampleRate) * 900.0);
+		s.in.answerClipAvailable = true;
+		s.step();
+		ext.push_back(s.out.audio1);
+	}
+	CHECK(goertzelPower(ext, 6000, 4000, 500.0) > 1000.0);
+	CHECK(goertzelPower(ext, 6000, 4000, 1700.0) < 50.0);
+
+	// Hang-up silences it, and a fresh call reaching ANSWERED gets a new
+	// generation so the adapter requests a new clip.
+	s.in.connected[0] = false;
+	s.lowerToDial();
+	std::vector<int16_t> after;
+	for (int i = 0; i < 4000; i++) {
+		s.in.answerSample = (int16_t)(sin(2.0 * M_PI * 1000.0 * i / kSampleRate) * 900.0);
+		s.in.answerClipAvailable = true;
+		s.step();
+		after.push_back(s.out.audio1);
+	}
+	CHECK(rms(after, 1000, 2000) < 20.0);
+	s.liftToLine();
+	s.step(385920 + 2000);
+	CHECK(s.e.lineState() == LS_ANSWERED);
+	CHECK(s.e.answeredGeneration() > gen1);
+}
+
+static void testClipSelection()
+{
+	const char* names[] = { "hello.wav", "9.wav", "2.wav", "random.wav" };
+	CHECK(trunk::findClipForDigit(names, 4, 9) == 1);
+	CHECK(trunk::findClipForDigit(names, 4, 2) == 2);
+	CHECK(trunk::findClipForDigit(names, 4, 5) == -1);
+	const char* upper[] = { "7.WAV", "x.wav" };
+	CHECK(trunk::findClipForDigit(upper, 2, 7) == 0);
+	uint32_t rng = 0x12345u;
+	int idx = trunk::pickClipIndex(names, 4, 9, -1, rng);
+	CHECK(idx == 1);
+	// Fallback never repeats the previous clip when there is another choice.
+	for (int last = 0; last < 4; last++) {
+		uint32_t r = 0x9876u + (uint32_t)last;
+		for (int k = 0; k < 20; k++) {
+			int i = trunk::pickClipIndex(names, 4, 5, last, r);
+			CHECK(i >= 0 && i < 4);
+			CHECK(i != last);
+		}
+	}
+	const char* one[] = { "only.wav" };
+	CHECK(trunk::pickClipIndex(one, 1, 5, 0, rng) == 0);
+	CHECK(trunk::pickClipIndex(names, 0, 5, -1, rng) == -1);
+}
+
 int main()
 {
 	testDtmfToneAndCv();
@@ -867,6 +1123,9 @@ int main()
 	testCvAndPulseInputs();
 	testPhreakAndSitKeys();
 	testHandsetBandlimitAndNoise();
+	testLastTenDialMemory();
+	testAnswerClipGating();
+	testClipSelection();
 
 	printf("%d checks, %d failures\n", gChecks, gFailures);
 	return gFailures ? 1 : 0;

@@ -1,13 +1,13 @@
 /*
- * TinyUSB configuration for the Dot Dash morse code card.
+ * TinyUSB configuration for TRUNK LINE.
  *
- * This card acts as a USB *host*: you plug a USB keyboard into the
- * Workshop Computer and the card listens for key presses. Because this is
- * host mode (not device mode), we do NOT need usb_descriptors.c - the PC is
- * the USB host, so the RP2040 only needs the host stack enabled.
+ * This card acts as a USB *host*: the single Workshop Computer USB-C socket can
+ * take either an optional USB keyboard (HID) or a FAT/exFAT sample stick (MSC),
+ * one device at a time. No hub support.
  *
- * Derived from the ComputerCard hid_keyboard_mouse example and the TinyUSB
- * project defaults (https://tinyusb.org), MIT licensed.
+ * Derived from the ComputerCard hid_keyboard_mouse example, the 538 Bootleg
+ * Radio MSC host configuration and the TinyUSB project defaults
+ * (https://tinyusb.org), MIT licensed.
  */
 
 #ifndef _TUSB_CONFIG_H_
@@ -74,10 +74,10 @@
 
 #define CFG_TUH_HUB                 0
 #define CFG_TUH_CDC                 0
-// A typical keyboard shows 1-2 HID interfaces; the multiplier gives room for
-// a few devices if a hub is used later.
+// A typical keyboard shows 1-2 HID interfaces; there is no hub, but keep the
+// original generous multiplier. MSC handles the optional USB sample stick.
 #define CFG_TUH_HID                 (6*CFG_TUH_DEVICE_MAX)
-#define CFG_TUH_MSC                 0
+#define CFG_TUH_MSC                 1
 #define CFG_TUH_VENDOR              0
 
 // max device support (excluding hub device)

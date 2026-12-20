@@ -602,10 +602,11 @@ int32_t Engine::pulseRateMilliPps() const
 
 int32_t Engine::ringOnSamples(int32_t x) const
 {
+	// 1 s on/off at fully CCW to 2 s on/off at fully CW. Never faster than 1 s,
+	// so the low X positions used for DTMF/MF on DIAL cannot turn ringback into
+	// something that resembles the 0.5 s busy/reorder cadences.
 	int32_t v = clampInt(x, 0, 4095);
-	if (v <= 2048)
-		return 19200 + ((48000 - 19200) * v) / 2048;
-	return 48000 + ((96000 - 48000) * (v - 2048)) / 2047;
+	return 48000 + ((96000 - 48000) * v) / 4095;
 }
 
 int32_t Engine::patienceRings(int32_t x) const
@@ -711,7 +712,43 @@ void Engine::performDialSelected()
 
 void Engine::dialDigitNow(Protocol proto, uint8_t digit)
 {
+	if (page_ == PAGE_DIAL && digit <= DIG_9)
+		recordDialledDigit(proto, digit);
 	enqueueJob(proto, digit);
+}
+
+void Engine::recordDialledDigit(Protocol proto, uint8_t digit)
+{
+	DialMemo m;
+	m.digit = digit;
+	m.protocol = proto;
+	m.rateMilliPps = currentDialRateMilliPps();
+	m.standard = standard_;
+
+	if (lastDialCount_ < kLastDialMax) {
+		lastDial_[lastDialCount_++] = m;
+	} else {
+		for (int i = 1; i < kLastDialMax; i++)
+			lastDial_[i - 1] = lastDial_[i];
+		lastDial_[kLastDialMax - 1] = m;
+	}
+}
+
+void Engine::enqueueCallNumber()
+{
+	if (lastDialCount_ >= kLastDialMax) {
+		for (int i = 0; i < kLastDialMax; i++)
+			enqueueStoredJob(lastDial_[i]);
+		activeProtocol_ = (Protocol)lastDial_[0].protocol;
+		displayProtocol_ = activeProtocol_;
+		calledLastDigit_ = lastDial_[kLastDialMax - 1].digit;
+	} else {
+		for (int i = 0; i < 7; i++)
+			enqueueJob(PROTO_DTMF, kFixedNumber[i]);
+		activeProtocol_ = PROTO_DTMF;
+		displayProtocol_ = activeProtocol_;
+		calledLastDigit_ = kFixedNumber[6];
+	}
 }
 
 void Engine::placeBufferCall(bool fromLine)
@@ -740,9 +777,9 @@ void Engine::placeBufferCall(bool fromLine)
 		if (bufferLen_ > 0) {
 			for (uint8_t i = 0; i < bufferLen_; i++)
 				enqueueJob(proto, buffer_[i]);
+			calledLastDigit_ = buffer_[bufferLen_ - 1];
 		} else {
-			for (int i = 0; i < 7; i++)
-				enqueueJob(proto, kFixedNumber[i]);
+			enqueueCallNumber();
 		}
 		enqueueJob(PROTO_MF, DIG_ST);
 	} else {
@@ -880,6 +917,19 @@ void Engine::enqueueJob(Protocol proto, uint8_t digit)
 	if (next == jobHead_) return;
 	jobQ_[jobTail_].protocol = (uint8_t)proto;
 	jobQ_[jobTail_].digit = digit;
+	jobQ_[jobTail_].rateMilliPps = currentDialRateMilliPps();
+	jobQ_[jobTail_].standard = (uint8_t)standard_;
+	jobTail_ = next;
+}
+
+void Engine::enqueueStoredJob(const DialMemo& m)
+{
+	uint8_t next = (uint8_t)((jobTail_ + 1u) & (kJobQueueSize - 1));
+	if (next == jobHead_) return;
+	jobQ_[jobTail_].protocol = (uint8_t)m.protocol;
+	jobQ_[jobTail_].digit = m.digit;
+	jobQ_[jobTail_].rateMilliPps = m.rateMilliPps;
+	jobQ_[jobTail_].standard = (uint8_t)m.standard;
 	jobTail_ = next;
 }
 
@@ -896,7 +946,9 @@ void Engine::clearJobs()
 
 void Engine::computePulseDurations()
 {
-	int32_t rate = currentDialRateMilliPps();
+	int32_t rate = curJob_.rateMilliPps;
+	if (rate <= 0) rate = currentDialRateMilliPps();
+	rate = clampInt(rate, 1000, 30000);
 	int32_t period = (48000 * 1000) / rate;
 	int32_t r = clampInt(rate, 6000, 12000);
 	int32_t jitterQ15 = 327 + ((r - 6000) * 1311) / 6000; // 1%..5%
@@ -913,7 +965,7 @@ void Engine::computePulseDurations()
 	int32_t p = period + delta;
 	if (p < 100) p = 100;
 
-	int32_t breakQ15 = (standard_ == STD_EU) ? 21955 : 19988; // 67% / 61%
+	int32_t breakQ15 = ((DialStandard)curJob_.standard == STD_EU) ? 21955 : 19988; // 67% / 61%
 	int32_t b = (p * breakQ15) >> 15;
 	if (b < 1) b = 1;
 	if (b >= p) b = p - 1;
@@ -931,6 +983,10 @@ void Engine::startNextJob()
 	jobHead_ = (uint8_t)((jobHead_ + 1u) & (kJobQueueSize - 1));
 	curJobProto_ = effectiveProtocol((Protocol)curJob_.protocol, curJob_.digit);
 	cv1Note_ = noteForDigit(curJob_.digit);
+	if (page_ == PAGE_LINE) {
+		activeProtocol_ = curJobProto_;
+		displayProtocol_ = activeProtocol_;
+	}
 
 	int32_t clickLvl = clickLevelFromY(yVal_);
 
@@ -1050,8 +1106,7 @@ void Engine::tickLineState()
 				lineState_ = LS_DIALING;
 				lineTimer_ = 0;
 				progTone_.active = false;
-				for (int i = 0; i < 7; i++)
-					enqueueJob(activeProtocol_, kFixedNumber[i]);
+				enqueueCallNumber();
 			}
 			break;
 
@@ -1081,6 +1136,7 @@ void Engine::tickLineState()
 						}
 					} else if (ringCycles_ >= 3u) {
 						lineState_ = LS_ANSWERED;
+						answeredGeneration_++;
 						lineTimer_ = 0;
 						progTone_.active = false;
 						triggerClick(820); // answer click
@@ -1451,7 +1507,9 @@ void Engine::processSample(const Inputs& in, Outputs& out)
 	// completely absent at Y=0 or on DIAL/on-hook.
 	bool lineOpen = (page_ == PAGE_LINE) && offHookEffective_ && !flashActive;
 	bool answeredOpen = (page_ == PAGE_LINE) && (lineState_ == LS_ANSWERED) && !flashActive;
-	bool hsOn = in.connected[0] && answeredOpen;
+	bool extAudioOn = in.connected[0] && answeredOpen;
+	bool clipOn = answeredOpen && !in.connected[0] && in.answerClipAvailable;
+	bool hsOn = extAudioOn || clipOn;
 	bool noiseOn = in.connected[1] && lineOpen && (y > 0);
 
 	int32_t hsTarget = hsOn ? 32768 : 0;
@@ -1466,7 +1524,8 @@ void Engine::processSample(const Inputs& in, Outputs& out)
 		int32_t lpAlpha = 23593 - (((23593 - 11796) * y) >> 12);
 		int32_t hpAlpha = 32276 - (((32276 - 31523) * y) >> 12);
 		if (hsEnv_ > 0) {
-			int32_t hs = hsHP_.process(hsOn ? in.audio1 : 0, hpAlpha);
+			int32_t hsSrc = in.connected[0] ? in.audio1 : in.answerSample;
+			int32_t hs = hsHP_.process(hsOn ? hsSrc : 0, hpAlpha);
 			hs = hsLP_.process(hs, lpAlpha);
 			hsOut = ((hs * 18022) >> 15); // ~0.55
 			hsOut = (hsOut * hsEnv_) >> 15;

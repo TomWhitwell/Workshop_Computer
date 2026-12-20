@@ -103,6 +103,12 @@ struct Inputs {
 	uint8_t switchPos = 1;
 
 	bool keyboardConnected = false;
+
+	// Recorded answer clip from the USB sample stick, already scaled to the
+	// engine's ~12-bit range. Only mixed in on LINE ANSWERED when Audio In 1 is
+	// unpatched.
+	int16_t answerSample = 0;
+	bool answerClipAvailable = false;
 };
 
 struct Outputs {
@@ -140,6 +146,20 @@ public:
 	bool dialArmed() const { return armedNow(); }
 	Digit selectedDialDigit() const;
 	int32_t pulseRateMilliPps() const;
+
+	// Rolling last-10-dialled memory (only filled by DIAL-page digit events and
+	// used by LINE once all 10 slots have been collected).
+	struct DialMemo {
+		uint8_t digit = 0;
+		Protocol protocol = PROTO_DTMF;
+		int32_t rateMilliPps = 10000;
+		DialStandard standard = STD_EU;
+	};
+	static constexpr int kLastDialMax = 10;
+	uint8_t lastDialCount() const { return lastDialCount_; }
+	const DialMemo& lastDialEntry(uint8_t i) const { return lastDial_[i % kLastDialMax]; }
+	uint8_t calledLastDigit() const { return calledLastDigit_; }
+	uint32_t answeredGeneration() const { return answeredGeneration_; }
 
 private:
 	// ---- key queue ---------------------------------------------------------
@@ -190,13 +210,15 @@ private:
 	struct DialJob {
 		uint8_t protocol;
 		uint8_t digit;
+		int32_t rateMilliPps;
+		uint8_t standard;
 	};
 	static constexpr int kJobQueueSize = 32;
 	DialJob jobQ_[kJobQueueSize];
 	uint8_t jobHead_ = 0;
 	uint8_t jobTail_ = 0;
 	JobPhase jobPhase_ = JOB_IDLE;
-	DialJob curJob_ = { PROTO_DTMF, DIG_1 };
+	DialJob curJob_ = { PROTO_DTMF, DIG_1, 10000, STD_EU };
 	Protocol curJobProto_ = PROTO_DTMF;
 	int32_t jobTimer_ = 0;
 	uint8_t pulseIndex_ = 0;
@@ -249,6 +271,12 @@ private:
 	bool guardOn_ = false;
 	bool spaceDown_ = false;
 	uint64_t spaceDownSample_ = 0;
+
+	// Rolling last-10-dialled memory. Slots are oldest -> newest once full.
+	DialMemo lastDial_[kLastDialMax] = {};
+	uint8_t lastDialCount_ = 0;
+	uint8_t calledLastDigit_ = 9; // 867-5309 ends in 9 until another call is set
+	uint32_t answeredGeneration_ = 0;
 
 	// ---- input conditioning ------------------------------------------------
 	bool p1Patched_ = false;
@@ -334,6 +362,8 @@ private:
 	void performTap(Page onPage);
 	void performDialSelected();
 	void dialDigitNow(Protocol proto, uint8_t digit);
+	void recordDialledDigit(Protocol proto, uint8_t digit);
+	void enqueueCallNumber();
 	void placeBufferCall(bool fromLine);
 	void enterOutcome(Outcome o);
 	void beginHookCall();
@@ -344,6 +374,7 @@ private:
 
 	// signalling
 	void enqueueJob(Protocol proto, uint8_t digit);
+	void enqueueStoredJob(const DialMemo& m);
 	void clearJobs();
 	bool signallingBusy() const { return jobPhase_ != JOB_IDLE || jobHead_ != jobTail_; }
 	void tickSignalling();

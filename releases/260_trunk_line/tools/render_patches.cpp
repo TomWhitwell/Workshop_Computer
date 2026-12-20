@@ -187,7 +187,7 @@ static void renderLineStates()
 	Rig g(2, outcomeVal(OUT_ANSWER), 0, 1500, true);
 	// Lever Up starts the call: dial tone -> 8675309 -> ringback -> answer.
 	std::vector<Frame> out;
-	for (int n = 0; n < kSampleRate * 8; n++) {
+	for (int n = 0; n < kSampleRate * 10; n++) {
 		g.step();
 		out.push_back({ g.out.audio1, g.out.audio2 });
 	}
@@ -199,8 +199,8 @@ static void renderHandset()
 {
 	Rig g(2, outcomeVal(OUT_ANSWER), 0, 3000, true);
 	g.in.connected[0] = true; // handset cable patched into Audio In 1
-	// Lever Up starts the call; X low (0.4 s cadence), answer opens ~4.5 s.
-	for (int n = 0; n < kSampleRate * 5; n++) g.step();
+	// Lever Up starts the call; X low (1 s cadence), answer opens ~8.1 s.
+	for (int n = 0; n < kSampleRate * 9; n++) g.step();
 	std::vector<Frame> out;
 	for (int n = 0; n < kSampleRate * 4; n++) {
 		double t = n / (double)kSampleRate;
