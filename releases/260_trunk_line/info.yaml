@@ -3,18 +3,18 @@ Name: TRUNK LINE
 short-description: Telephone dialler, call simulator and phone-phreak tone card
 Language: C++ (Pico SDK + ComputerCard)
 Creator: Joep Vermaat
-Version: "1.0.0"
+Version: "1.1.0"
 Status: Released
 License: MIT
 date-created: 2026-12-18
-date-updated: 2026-12-19
+date-updated: 2026-12-20
 
 contact:
   email: joep@joep-i.nl
 
 uf2:
   - path: trunk_line.uf2
-    name: TRUNK LINE 1.0.0
+    name: TRUNK LINE 1.1.0
 
 tags:
   - usb-host
@@ -28,16 +28,21 @@ summary: |
   TRUNK LINE is a sound-only telephone and phone-phreak instrument designed to
   work like a simple analogue phone. Middle = DIAL page: Main chooses digits
   1-9,0, X selects DTMF/MF/pulse (and pulse rate), Y is line character, and
-  tapping Down dials the digit. Up = LINE page / lifted handset: the call starts
-  immediately; Main selects the outcome (changing it restarts the call), X sets
-  ringback cadence/patience, and lowering to Middle hangs up. Knobs are absolute
-  (no pickup) and there is no idle demo: DIAL is silent until you dial.
-  Left-column LEDs show protocol (DTMF/MF/pulse), right-column LEDs show
-  page/line state and keyboard. Audio Out 1 is the full line; Audio Out 2 is the
-  mechanical/phreak bus. Audio In 1 opens only once an answer outcome reaches
-  ANSWERED, and Audio In 2 blends as a faint background texture scaled by Y;
-  unpatched jacks are gated by Connected(), so they stay silent. Sound only:
-  never patch to a live PSTN line.
+  tapping Down dials the digit. Every DIAL digit (panel, Pulse In 2 or keyboard)
+  feeds a rolling 10-slot memory with its protocol and pulse rate/standard;
+  once full, Up = LINE page replays it, otherwise falling back to 867-5309.
+  LINE starts immediately; Main selects the outcome (changing it restarts the
+  call), X sets ringback cadence/patience, and lowering to Middle hangs up.
+  Knobs are absolute (no pickup) and there is no idle demo: DIAL is silent until
+  you dial. Left-column LEDs show protocol (DTMF/MF/pulse), right-column LEDs
+  show page/line state and keyboard. Audio Out 1 is the full line; Audio Out 2
+  is the mechanical/phreak bus. Audio In 1 opens only once an answer outcome
+  reaches ANSWERED; when unpatched, root-folder WAV clips (0.wav-9.wav by called
+  last digit, else random) from an optional FAT32/exFAT USB stick answer once
+  through the Y line character. Audio In 2 blends as a faint background texture
+  scaled by Y; unpatched jacks are gated by Connected(), so they stay silent.
+  The single USB host socket takes a keyboard or the sample stick, not both.
+  Sound only: never patch to a live PSTN line.
 
 panel:
   inputs:
@@ -60,7 +65,7 @@ panel:
     - id: AudioIn1
       name: Answering Line
       type: audio
-      description: Answering-party voice/audio; muted until a LINE answer outcome reaches ANSWERED, muted on DIAL, failures, flash and hang-up; filtered by Y
+      description: Answering-party voice/audio; muted until a LINE answer outcome reaches ANSWERED, muted on DIAL, failures, flash and hang-up; filtered by Y. When unpatched, a USB answer clip (root-folder 0.wav-9.wav by called last digit, else random WAV) plays instead
     - id: AudioIn2
       name: Line Background
       type: audio
@@ -69,7 +74,7 @@ panel:
     - id: AudioOut1
       name: Line
       type: audio
-      description: Tone pairs, progress tones, SIT, handset, quiet hum/hiss and clicks
+      description: Tone pairs, progress tones, SIT, handset / USB answer clip, quiet hum/hiss and clicks
     - id: AudioOut2
       name: Mechanical / Phreak
       type: audio
@@ -108,7 +113,7 @@ controls:
         description: DIAL selects digit 1-9,0; LINE selects call outcome and restarts call after ~200 ms
       x:
         name: Protocol / Cadence
-        description: DIAL selects DTMF/MF/pulse bands and pulse rate; LINE sets ringback cadence and patience
+        description: DIAL selects DTMF/MF/pulse bands and pulse rate; LINE sets ringback cadence (1-2 s on/off, never busy-fast) and patience
       y:
         name: Line Character
         description: Shared macro; clean/wide to narrow 300-3400 Hz with quiet 50 Hz hum, 2% drift, faint hiss and slightly louder clicks
@@ -136,6 +141,6 @@ controls:
 
 host:
   usb:
-    - name: USB Keyboard
+    - name: USB Keyboard / Sample Stick
       role: host-controller
-      description: Optional standard USB HID keyboard; plain=DTMF, Shift=MF, Ctrl=pulse, typed 16-digit buffer for Enter replay, F1-F9 SIT
+      description: Optional USB host, one device at a time (no hub). Keyboard - plain=DTMF, Shift=MF, Ctrl=pulse, typed 16-digit buffer for Enter replay, F1-F9 SIT. Sample stick - FAT32/exFAT root-folder uncompressed 16-bit PCM WAVs, 0.wav-9.wav map to called last digit and other root WAVs form the random fallback pool

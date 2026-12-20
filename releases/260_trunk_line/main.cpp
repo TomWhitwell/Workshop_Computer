@@ -3,19 +3,55 @@
  * Workshop Computer.
  *
  * Thin firmware adapter around trunk::Engine:
- *   - Core 0: TinyUSB host stack for an optional USB keyboard.
+ *   - Core 0: TinyUSB host stack for an optional USB keyboard or FAT/exFAT
+ *     sample stick (mutually exclusive on the single host socket), FatFs and
+ *     root-directory WAV streaming.
  *   - Core 1: ComputerCard audio engine at 48 kHz.
  *
  * Sound-only instrument: there is no line interface and it must never be
  * patched to a live PSTN line.
  */
 #include "ComputerCard.h"
+#include "clip_logic.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include "tusb.h"
+#include "ff.h"
 #include "trunk_engine.h"
 
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+
+#if TUSB_VERSION_NUMBER < 2100
+#error "TinyUSB older than 0.21 reads USB sticks too slowly; configure with -DPICO_TINYUSB_PATH=<tinyusb 0.21 or later>"
+#endif
+
 #define MAX_REPORT 4
+
+// ---------------------------------------------------------------------------
+// Shared between core 0 (USB / FatFs) and core 1 (audio)
+// ---------------------------------------------------------------------------
+static constexpr uint32_t kRingSize = 32768; // power of two
+static constexpr uint32_t kRingMask = kRingSize - 1;
+static constexpr uint32_t kIoChunk = 4096;   // divides kRingSize, 512-byte multiple
+static uint8_t __attribute__((aligned(4))) ringBuf[kRingSize];
+static volatile uint32_t ringWritePos = 0; // bytes ever written by core 0
+static volatile uint32_t ringReadPos = 0;  // bytes ever consumed by core 1
+
+enum class ClipMode : uint8_t { Idle = 0, Play = 1 };
+static volatile bool clipModeRequest = false;
+static volatile ClipMode pendingClipMode = ClipMode::Idle;
+static volatile uint32_t pendingClipChannels = 1;
+static volatile uint32_t pendingClipRateStep = 65536;
+static volatile int32_t pendingClipFrames = 0;
+
+// Core 1 -> core 0 clip request. RequestSeq increments for each answered call;
+// KeepPlaying goes false when the call ends, Audio In 1 is patched, or the clip
+// reaches its end.
+static volatile bool clipKeepPlaying = false;
+static volatile uint32_t clipRequestSeq = 0;
+static volatile uint8_t clipRequestDigit = 0;
 
 static struct {
 	uint8_t report_count;
@@ -77,6 +113,8 @@ public:
 	// ---- Core 1 audio callback --------------------------------------------
 	virtual void ProcessSample()
 	{
+		handleClipModeRequest();
+
 		trunk::Inputs in;
 		bool cAudio1 = Connected(Input::Audio1);
 		bool cAudio2 = Connected(Input::Audio2);
@@ -102,8 +140,20 @@ public:
 		in.switchPos = (uint8_t)SwitchVal();
 		in.keyboardConnected = keyboardConnected;
 
+		int16_t clipSample = 0;
+		bool clipAvailable = false;
+		if (clipMode_ == ClipMode::Play && clipFrames_ > 0 &&
+		    clipFrame_ < (uint32_t)clipFrames_) {
+			clipAvailable = true;
+			int32_t s = 0;
+			if (readClipSample(s)) clipSample = (int16_t)s;
+		}
+		in.answerSample = clipSample;
+		in.answerClipAvailable = clipAvailable;
+
 		trunk::Outputs out;
 		engine.processSample(in, out);
+		updateClipRequest(in);
 
 		AudioOut1(out.audio1);
 		AudioOut2(out.audio2);
@@ -153,6 +203,98 @@ private:
 	uint8_t lastCv1Note_ = 0;
 	int32_t lastCv2Mv_ = -1;
 	bool lastLed_[6] = {};
+
+	// ---- Core 1 answer-clip playback --------------------------------------
+	ClipMode clipMode_ = ClipMode::Idle;
+	uint32_t clipChannels_ = 1;
+	uint32_t clipBlockAlign_ = 2;
+	int32_t clipRateStep_ = 65536; // file sample rate / 48 kHz, 16.16
+	int32_t clipFrames_ = 0;
+	uint32_t clipFrame_ = 0;
+	uint32_t clipFrac_ = 0;
+	uint32_t seenAnsweredGen_ = 0;
+
+	static int32_t interp(int32_t a, int32_t b, int32_t frac12)
+	{
+		return a + (((b - a) * frac12) >> 12);
+	}
+
+	void handleClipModeRequest()
+	{
+		if (!clipModeRequest) return;
+		clipMode_ = pendingClipMode;
+		if (clipMode_ == ClipMode::Play) {
+			clipChannels_ = pendingClipChannels;
+			clipBlockAlign_ = clipChannels_ * 2;
+			clipRateStep_ = (int32_t)pendingClipRateStep;
+			clipFrames_ = pendingClipFrames;
+			clipFrame_ = 0;
+			clipFrac_ = 0;
+			ringWritePos = 0; // core 0 is waiting on clipModeRequest
+			ringReadPos = 0;
+		} else {
+			clipFrames_ = 0;
+			clipFrame_ = 0;
+			clipFrac_ = 0;
+		}
+		__dmb();
+		clipModeRequest = false;
+	}
+
+	bool readClipSample(int32_t &out)
+	{
+		if (clipFrame_ >= (uint32_t)clipFrames_) return false;
+		uint32_t pos = clipFrame_ * clipBlockAlign_;
+		bool haveNext = (clipFrame_ + 1u) < (uint32_t)clipFrames_;
+		int32_t need = (int32_t)(haveNext ? 2u * clipBlockAlign_ : clipBlockAlign_);
+		// Signed difference: core 1 can briefly lead core 0 on an underrun.
+		if ((int32_t)(ringWritePos - pos) < need) return false;
+
+		const int16_t *a = (const int16_t *)(ringBuf + (pos & kRingMask));
+		const int16_t *b = haveNext ? (const int16_t *)(ringBuf + ((pos + clipBlockAlign_) & kRingMask)) : a;
+		int32_t frac12 = (int32_t)(clipFrac_ >> 4);
+		int32_t left = interp(a[0], b[0], frac12);
+		out = left >> 4; // 16-bit PCM -> engine ~12-bit range
+
+		uint32_t f = clipFrac_ + (uint32_t)clipRateStep_;
+		clipFrame_ += f >> 16;
+		clipFrac_ = f & 0xFFFFu;
+		__dmb();
+		ringReadPos = clipFrame_ * clipBlockAlign_;
+		return true;
+	}
+
+	void updateClipRequest(const trunk::Inputs &in)
+	{
+		bool answered = (engine.page() == trunk::PAGE_LINE) &&
+		                (engine.lineState() == trunk::LS_ANSWERED);
+		if (answered) {
+			uint32_t gen = engine.answeredGeneration();
+			if (gen != seenAnsweredGen_) {
+				seenAnsweredGen_ = gen;
+				if (!in.connected[0]) {
+					clipRequestDigit = engine.calledLastDigit();
+					clipKeepPlaying = true;
+					__dmb();
+					clipRequestSeq = clipRequestSeq + 1;
+				}
+			}
+		} else {
+			if (clipKeepPlaying) {
+				clipKeepPlaying = false;
+				__dmb();
+			}
+		}
+		if (in.connected[0] && clipKeepPlaying) {
+			clipKeepPlaying = false;
+			__dmb();
+		}
+		if (clipMode_ == ClipMode::Play && clipFrames_ > 0 &&
+		    clipFrame_ >= (uint32_t)clipFrames_ && clipKeepPlaying) {
+			clipKeepPlaying = false;
+			__dmb();
+		}
+	}
 };
 
 TrunkLineCard *TrunkLineCard::card = nullptr;
@@ -225,6 +367,224 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
 }
 
 //////////////////////////////////////////////////////////////////////////////
+// Core 0: USB sample stick, FatFs and root-folder WAV streaming
+//////////////////////////////////////////////////////////////////////////////
+
+static FATFS fatFs;
+static FIL wavFile;
+
+static constexpr int kMaxClips = 32;
+static constexpr int kClipNameLen = 64;
+static char clipNames[kMaxClips][kClipNameLen];
+static int clipCount = 0;
+static bool driveReady = false;
+static bool driveAttempted = false;
+static uint32_t handledClipSeq = 0;
+static int lastPlayedClip = -1;
+static uint32_t clipRngState = 0x9E3779B9u;
+
+static uint16_t le16(const uint8_t *p)
+{
+	return (uint16_t)(p[0] | (p[1] << 8));
+}
+
+static uint32_t le32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+	       ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+struct WavFormat {
+	uint32_t channels = 0;
+	uint32_t sampleRate = 0;
+	uint32_t blockAlign = 0;
+	FSIZE_t dataOffset = 0;
+	uint32_t dataBytes = 0;
+};
+
+// Parse RIFF/WAVE chunks, skipping metadata until "data". Accepts uncompressed
+// 16-bit PCM, mono or stereo, 1-192 kHz (same as the 538 card).
+static bool parseWav(FIL *fil, WavFormat &fmt)
+{
+	uint8_t buf[40];
+	UINT br;
+
+	if (f_read(fil, buf, 12, &br) != FR_OK || br != 12) return false;
+	if (memcmp(buf, "RIFF", 4) != 0 || memcmp(buf + 8, "WAVE", 4) != 0) return false;
+
+	bool haveFmt = false;
+	uint32_t format = 0, bits = 0;
+	while (true) {
+		if (f_read(fil, buf, 8, &br) != FR_OK || br != 8) return false;
+		uint32_t chunkSize = le32(buf + 4);
+		FSIZE_t chunkData = f_tell(fil);
+
+		if (memcmp(buf, "fmt ", 4) == 0) {
+			UINT n = (chunkSize < sizeof(buf)) ? chunkSize : sizeof(buf);
+			if (n < 16 || f_read(fil, buf, n, &br) != FR_OK || br != n)
+				return false;
+			format = le16(buf);
+			fmt.channels = le16(buf + 2);
+			fmt.sampleRate = le32(buf + 4);
+			fmt.blockAlign = le16(buf + 12);
+			bits = le16(buf + 14);
+			if (format == 0xFFFE && n >= 26) // WAVE_FORMAT_EXTENSIBLE
+				format = le16(buf + 24);
+			haveFmt = true;
+		} else if (memcmp(buf, "data", 4) == 0) {
+			if (!haveFmt) return false;
+			FSIZE_t left = f_size(fil) - chunkData;
+			fmt.dataOffset = chunkData;
+			fmt.dataBytes = (chunkSize < left) ? chunkSize : (uint32_t)left;
+			break;
+		}
+
+		if (f_lseek(fil, chunkData + chunkSize + (chunkSize & 1)) != FR_OK)
+			return false;
+	}
+
+	if (format != 1 || bits != 16 ||
+	    (fmt.channels != 1 && fmt.channels != 2) ||
+	    fmt.blockAlign != fmt.channels * 2 ||
+	    fmt.sampleRate < 1000 || fmt.sampleRate > 192000)
+		return false;
+	fmt.dataBytes -= fmt.dataBytes % fmt.blockAlign;
+	return fmt.dataBytes > 0;
+}
+
+static bool isWavFile(const FILINFO &info)
+{
+	const char *name = info.fname;
+	size_t len = strlen(name);
+	if ((info.fattrib & (AM_DIR | AM_HID | AM_SYS)) || name[0] == '.' || len < 4)
+		return false;
+	return strcasecmp(name + len - 4, ".wav") == 0;
+}
+
+// Prove the root is actually listable before treating the volume as ready.
+static bool __attribute__((noinline)) rootIsReadable()
+{
+	DIR dir;
+	if (f_opendir(&dir, "/") != FR_OK) return false;
+	FILINFO info;
+	FRESULT fr = f_readdir(&dir, &info);
+	f_closedir(&dir);
+	return fr == FR_OK;
+}
+
+static void scanRootClips()
+{
+	clipCount = 0;
+	DIR dir;
+	FILINFO info;
+	if (f_opendir(&dir, "/") != FR_OK) return;
+	while (f_readdir(&dir, &info) == FR_OK && info.fname[0] != 0 &&
+	       clipCount < kMaxClips) {
+		if (!isWavFile(info)) continue;
+		if (strlen(info.fname) >= kClipNameLen) continue;
+		snprintf(clipNames[clipCount], kClipNameLen, "%s", info.fname);
+		clipCount++;
+	}
+	f_closedir(&dir);
+	// Deterministic order for the random pool.
+	for (int i = 1; i < clipCount; i++) {
+		char tmp[kClipNameLen];
+		strcpy(tmp, clipNames[i]);
+		int j = i - 1;
+		while (j >= 0 && strcasecmp(clipNames[j], tmp) > 0) {
+			strcpy(clipNames[j + 1], clipNames[j]);
+			j--;
+		}
+		strcpy(clipNames[j + 1], tmp);
+	}
+}
+
+static void waitClipMode(ClipMode mode, uint32_t channels = 1,
+                         uint32_t sampleRate = 48000, int32_t numFrames = 0)
+{
+	pendingClipMode = mode;
+	pendingClipChannels = channels;
+	pendingClipRateStep = (uint32_t)(((uint64_t)sampleRate << 16) / 48000);
+	pendingClipFrames = numFrames;
+	__dmb();
+	clipModeRequest = true;
+	while (clipModeRequest) {
+		tuh_task();
+		tight_loop_contents();
+	}
+}
+
+static void streamClipFile(const char *path, uint32_t seq, int clipIndex)
+{
+	if (f_open(&wavFile, path, FA_READ) != FR_OK) return;
+	WavFormat fmt;
+	if (!parseWav(&wavFile, fmt)) {
+		f_close(&wavFile);
+		return;
+	}
+	int32_t numFrames = (int32_t)(fmt.dataBytes / fmt.blockAlign);
+	if (numFrames <= 0 ||
+	    f_lseek(&wavFile, fmt.dataOffset) != FR_OK) {
+		f_close(&wavFile);
+		return;
+	}
+
+	lastPlayedClip = clipIndex;
+	uint32_t total = (uint32_t)numFrames * fmt.blockAlign;
+	waitClipMode(ClipMode::Play, fmt.channels, fmt.sampleRate, numFrames);
+
+	while (tuh_msc_mounted(1)) {
+		tuh_task();
+		if (!clipKeepPlaying || clipRequestSeq != seq) break;
+		if (ringReadPos >= total) break;
+
+		uint32_t wp = ringWritePos;
+		bool room = (int32_t)(wp - ringReadPos) <= (int32_t)(kRingSize - kIoChunk);
+		if (wp >= total || !room) continue;
+
+		UINT n = ((total - wp) < kIoChunk) ? (UINT)(total - wp) : (UINT)kIoChunk;
+		UINT br = 0;
+		if (f_read(&wavFile, ringBuf + (wp & kRingMask), n, &br) != FR_OK || br != n)
+			break;
+		__dmb();
+		ringWritePos = wp + n;
+	}
+
+	waitClipMode(ClipMode::Idle);
+	f_close(&wavFile);
+}
+
+static void serviceClipRequest()
+{
+	uint32_t seq = clipRequestSeq;
+	if (seq == handledClipSeq) return;
+	handledClipSeq = seq;
+	if (!clipKeepPlaying || clipCount <= 0) return;
+
+	const char* names[kMaxClips];
+	for (int i = 0; i < clipCount; i++) names[i] = clipNames[i];
+	uint8_t digit = clipRequestDigit;
+	if (digit > 9) digit = 9;
+	int idx = trunk::pickClipIndex(names, clipCount, digit, lastPlayedClip, clipRngState);
+	if (idx < 0) return;
+
+	static char path[kClipNameLen + 2]; // keep off core 0's small stack
+	snprintf(path, sizeof(path), "/%s", clipNames[idx]);
+	streamClipFile(path, seq, idx);
+}
+
+static void unmountDrive()
+{
+	if (driveReady) f_unmount("");
+	driveReady = false;
+	driveAttempted = false;
+	clipCount = 0;
+	lastPlayedClip = -1;
+	ringWritePos = 0;
+	ringReadPos = 0;
+}
+
+//////////////////////////////////////////////////////////////////////////////
 
 int main()
 {
@@ -238,6 +598,8 @@ int main()
 	multicore_launch_core1(TrunkLineCard::core1);
 	sleep_ms(50);
 
+	clipRngState ^= (uint32_t)time_us_32();
+
 	tusb_rhport_init_t host_init = {
 		.role = TUSB_ROLE_HOST,
 		.speed = TUSB_SPEED_AUTO
@@ -246,5 +608,21 @@ int main()
 
 	while (1) {
 		tuh_task();
+
+		if (!tuh_msc_mounted(1)) {
+			if (driveReady || driveAttempted) unmountDrive();
+			continue;
+		}
+
+		if (!driveAttempted && tuh_msc_ready(1)) {
+			driveAttempted = true;
+			if (f_mount(&fatFs, "", 1) == FR_OK && rootIsReadable()) {
+				scanRootClips();
+				driveReady = true;
+				clipRngState ^= (uint32_t)time_us_32();
+			}
+		}
+
+		if (driveReady) serviceClipRequest();
 	}
 }
