@@ -121,7 +121,7 @@ export async function evaluateChangeSet(changes, {
   }
 
   const rules = await track('Submission rules', async () => {
-    const diagnostics = await evaluatePrRules(changes, { root });
+    const diagnostics = await evaluatePrRules(changes, { root, baselineRoot });
     const baseline = baselineRoot
       ? (await evaluatePrRules(changes, { root: baselineRoot })).filter(item => RELEASE_STATE_RULES.has(item.ruleId))
       : [];

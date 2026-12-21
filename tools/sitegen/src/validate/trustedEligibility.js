@@ -16,7 +16,7 @@ import { hasCommittedToCard } from './cardCommitters.js';
 import { listTree, treeContains, writeTreeFiles } from './gitTree.js';
 import { cardScope, evaluateMergeEligibility, measureChanges, sizeReasons, touchesNoCards } from './mergeEligibility.js';
 import { minifiedWebFiles } from './webCode.js';
-import { parseNameStatusZ } from './prRules.js';
+import { CURATION_DIR, parseNameStatusZ } from './prRules.js';
 
 const releaseIndexFile = /^releases\/[^/]+\/info\.ya?ml$/;
 
@@ -76,6 +76,8 @@ export async function assessPullRequest({
   try {
     // The proposed cards, plus every card's info.yaml for the similar-values index.
     writeTreeFiles(cwd, headTree.files.filter(entry => inCards(entry.path) || releaseIndexFile.test(entry.path)), headRoot);
+    // The curation files, for the rule that checks what an edit does to the curated page.
+    writeTreeFiles(cwd, listTree(cwd, head, [CURATION_DIR]).files, headRoot);
     writeTreeFiles(cwd, listTree(cwd, base, cardDirs).files, baseRoot);
 
     const report = await evaluateChangeSet(changes, { root: headRoot, baselineRoot: baseRoot });
