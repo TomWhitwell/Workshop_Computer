@@ -1,14 +1,13 @@
 draft: false
 Name: Workshop Fetichist
-short-description: Semi-random harsh drum machine, inspired by the Body Synths Metal Fetishist.
+short-description: Semi-random harsh drum machine and noise processor with quantized random CV, chromatic transposition and flexible external clock ratios.
 Language: C++ (Pico SDK + ComputerCard)
 Creator: ikkini
-Version: "1.0.0"
+Version: "1.1.0"
 Status: Released
 License: MIT
 date-created: 2026-11-02
-date-updated: 2026-11-02
-demo-link: https://www.youtube.com/watch?v=BBQ3pTcD08w
+date-updated: 2026-12-21
 
 contact:
   social:
@@ -23,6 +22,8 @@ tags:
   - bitcrusher
   - cv
   - midi
+  - quantiser
+  - clock
 
 summary: |
   Workshop Fetichist is a harsh, semi-random drum machine and noise processor for
@@ -31,9 +32,18 @@ summary: |
   probability-based trigger skipping, white noise, external audio processing,
   and two aggressive effects: Bitcrusher and Distortion.
 
-  It can also be used as a random CV sequencer and rhythmic trigger source.
+  Version 1.1 adds a configurable 1V/octave quantizer for CV Out 1, seven scale
+  settings, selectable base voltage ranges from 0–1V to 0–5V, and chromatic
+  transposition over one octave. Transposition is applied after quantization
+  and can extend beyond the selected base voltage range.
 
-  The sequencer has an internal clock, but can be synchronized via Pulse In 1 or MIDI USB.
+  Pulse In 1 accepts a 24 PPQN external clock. Version 1.1 adds selectable
+  clock ratios: Direct, ÷8, ÷4, ÷2, ×1, ×2, ×4 and ×8. Ratio changes are
+  synchronized to the next beat boundary. USB MIDI Clock behaviour is unchanged.
+
+  It can also be used as a random CV sequencer and rhythmic trigger source.
+  The sequencer has an internal clock, but can be synchronized via Pulse In 1
+  or USB MIDI Clock.
 
 panel:
   inputs:
@@ -59,7 +69,7 @@ panel:
 
     - id: PulseIn1
       name: Clock In
-      description: External clock input. Takes priority over the internal clock when USB MIDI Clock is not active.
+      description: External 24 PPQN clock input. Takes priority over the internal clock when USB MIDI Clock is not active. In Down mode, Y selects Direct, ÷8, ÷4, ÷2, ×1, ×2, ×4 or ×8.
       type: pulse
 
     - id: PulseIn2
@@ -79,8 +89,8 @@ panel:
       type: audio
 
     - id: CVOut1
-      name: Random CV
-      description: Sequencer CV output, updated on every step, including skipped steps; 0–5 V.
+      name: Quantized Random CV
+      description: Sequencer CV output, updated on every step, including skipped steps. In Z Up, configure its 1V/octave quantizer, scale, 0–1V to 0–5V base range and 0–11 semitone chromatic transposition.
       type: cv
 
     - id: CVOut2
@@ -101,30 +111,30 @@ panel:
 controls:
   switch:
     up:
-      name: Stop
-      description: Stops the sequencer and clears the trigger outputs and envelope.
+      name: Stop / CV 1 Setup
+      description: Stops the sequencer and clears the trigger outputs and envelope. Main selects the CV 1 quantizer, X selects its 0–1V to 0–5V base range, and Y selects chromatic transposition from 0 to 11 semitones.
 
     middle:
       name: Play
       description: Runs the sequencer. Main, X and Y control the sequencer and crossfader.
 
     down:
-      name: Effects / Tempo
-      description: Keeps the sequencer running while Main, X and Y adjust effect mix, effect blend and internal tempo.
+      name: Effects / Tempo / Clock Ratio
+      description: Keeps the sequencer running while Main and X adjust the effects. Y controls internal tempo when using the internal clock, or the Pulse In 1 external clock ratio when an external clock is selected.
 
   knobs:
     - main:
-        name: Random / Loop
-        description: In Play, selects fresh random values or a fixed random loop from 2 to 32 steps. In Down, controls effects dry/wet.
+        name: Random / Loop / Quantizer
+        description: In Play, selects fresh random values or a fixed random loop from 2 to 32 steps. In Down, controls effects dry/wet. In Up, selects Off, Chromatic, Major, Minor, Major Pentatonic, Minor Pentatonic or Dorian quantization for CV Out 1.
       x:
-        name: Crossfade / Effect Blend
-        description: In Play, attenuates sequencer CV modulation of the audio/noise crossfader. In Down, blends Bitcrusher and Distortion.
+        name: Crossfade / Effect Blend / CV Range
+        description: In Play, attenuates sequencer CV modulation of the audio/noise crossfader. In Down, blends Bitcrusher and Distortion. In Up, selects the CV Out 1 base voltage range from 0–1V to 0–5V.
       y:
-        name: Skip / Tempo
-        description: In Play, sets skipped-step probability from 0 to 95%. In Down, sets internal tempo from 20 to 300 BPM.
+        name: Skip / Tempo / Transposition / Clock Ratio
+        description: In Play, sets skipped-step probability from 0 to 95%. In Down, sets internal tempo from 20 to 300 BPM, or selects the Pulse In 1 external clock ratio (Direct, ÷8, ÷4, ÷2, ×1, ×2, ×4, ×8). In Up, selects chromatic transposition from 0 to 11 semitones for CV Out 1.
 
 host:
   usb:
     - name: USB MIDI Clock
       role: clock
-      description: Receives USB MIDI Clock and MIDI Start/Stop/Continue messages when the Workshop Computer operates as a USB host.
+      description: Receives USB MIDI Clock and MIDI Start/Stop/Continue messages when the Workshop Computer operates as a USB host. USB MIDI Clock timing is unchanged in V1.1.
