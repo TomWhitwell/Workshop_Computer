@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { discoveryCardReferences } from '../curation/cli.js';
+import { CURATION_DIR, curatedContentDiagnostics } from './curationImpact.js';
 import { discoverCustomPanels, validateCustomPanelReferences } from '../discover/customPanels.js';
 import { cardRenames } from './mergeEligibility.js';
 import { isInfoFileName, listInfoFilesSync } from '../utils/infoFile.js';
@@ -18,7 +19,7 @@ const posix = value => String(value || '').replaceAll('\\', '/').replace(/^\.\//
 const isUf2 = file => /\.uf2$/i.test(file);
 const cardOfInfoFile = file => posix(file).match(/^releases\/([^/]+)\/info\.yaml$/)?.[1] || null;
 
-export const CURATION_DIR = 'tools/sitegen/src/curation';
+export { CURATION_DIR };
 
 function releaseFromPath(file) {
   const parts = posix(file).split('/').filter(Boolean);
@@ -201,9 +202,11 @@ function customBoardHasXosc64(cmakeSource, releaseFiles) {
 /**
  * Evaluate PR policy over parsed Git changes.
  * Change shape: { status, oldPath?, path }. `path` is the final/destination path.
+ * `baselineRoot`, when given, holds the touched cards as they are on the base
+ * branch, for the rules that compare a card with its earlier self.
  */
-export async function evaluatePrRules(changes, { root }) {
-  const diagnostics = [];
+export async function evaluatePrRules(changes, { root, baselineRoot = null }) {
+  const diagnostics = [...curatedContentDiagnostics(changes, { root, baselineRoot })];
   const endpoints = [];
   for (const change of changes) {
     if (change.oldPath) endpoints.push(change.oldPath);
