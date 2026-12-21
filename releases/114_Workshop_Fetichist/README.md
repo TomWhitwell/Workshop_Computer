@@ -4,7 +4,7 @@
 
 The sequencer can also be used on its own as a source of random control voltage and rhythmic gates.
 
-- Firmware: **v1.0.0**
+- Firmware: **v1.1.0**
 - Creator: **ikkini**
 - Source code: [github.com/ikkini1/workshop-fetichist](https://github.com/ikkini1/workshop-fetichist)
 
@@ -27,9 +27,9 @@ The firmware is designed for Workshop Computer hardware revision 1.1.
 
 ### Z switch
 
-- **Up — Stop:** stops the sequencer, clears the trigger outputs and envelope.
+- **Up — Stop / CV 1 setup:** stops the sequencer, clears the trigger outputs and envelope. Main selects the CV 1 quantizer, X selects its base voltage range (0–1 V to 0–5 V), and Y selects chromatic transposition (0–11 semitones).
 - **Middle — Play:** runs the sequencer. Main controls random/loop behaviour, X controls the crossfader CV amount and Y controls skip probability.
-- **Down — Effects / Tempo:** the sequencer continues running. Main controls effect dry/wet, X blends Bitcrusher and Distortion, and Y sets the internal tempo from 20 to 300 BPM.
+- **Down — Effects / Tempo / External clock ratio:** the sequencer continues running. Main controls effect dry/wet, X blends Bitcrusher and Distortion, and Y controls the internal tempo or the external clock ratio, depending on the selected clock source.
 
 ### Main
 
@@ -40,17 +40,46 @@ In Play mode:
 
 In Down mode, Main adjusts the effects dry/wet amount.
 
+In Stop mode (Z Up), Main selects the CV 1 quantizer:
+
+- Minimum: no quantization.
+- Chromatic
+- Major
+- Minor
+- Major Pentatonic
+- Minor Pentatonic
+- Dorian
+
 ### X
 
 In Play mode, X attenuates the sequencer CV used internally to control the crossfader. This lets the sequence move the mix between the external audio input and white noise.
 
 In Down mode, X blends the two effects: Bitcrusher at one end, Distortion at the other.
 
+In Stop mode (Z Up), X selects the base voltage range for CV Out 1: 0–1 V, 0–2 V, 0–3 V, 0–4 V or 0–5 V. This range applies to the generated CV before chromatic transposition.
+
 ### Y
 
 In Play mode, Y sets the probability of skipping a step, from 0 to 95%.
 
-In Down mode, Y sets the internal tempo from 20 to 300 BPM. The skip setting is preserved while adjusting tempo.
+In Down mode, Y sets the internal tempo from 20 to 300 BPM when using the internal clock. When Pulse In 1 is the clock source, Y instead selects the external clock ratio.
+
+In Stop mode (Z Up), Y selects chromatic transposition for CV Out 1, from 0 to 11 semitones:
+
+- 0: C
+- 1: C#
+- 2: D
+- 3: D#
+- 4: E
+- 5: F
+- 6: F#
+- 7: G
+- 8: G#
+- 9: A
+- 10: A#
+- 11: B
+
+Transposition is applied after random/sequence generation and quantization. It can extend beyond the selected base voltage range.
 
 ## Clocking
 
@@ -60,12 +89,25 @@ The clock source priority is:
 2. Pulse In 1
 3. Internal clock
 
-USB MIDI Clock follows standard MIDI timing (24 clock ticks per quarter note).
+USB MIDI Clock follows standard MIDI timing (24 clock ticks per quarter note). Its timing and behaviour are unchanged in V1.1.
 
 With no MIDI clock and no cable in Pulse In 1, the internal clock runs at the tempo set by Y in Down mode (20–300 BPM).
 
-- **Pulse In 1:** external clock input. One incoming pulse is treated as a quarter note; the sequencer generates four steps per pulse interval.
-- **Pulse In 2:** gate input for double speed. A high gate doubles the step rate.
+- **Pulse In 1:** external clock input, designed for a 24 PPQN clock signal. In Down mode, Y selects one of eight clock ratios:
+  - Direct: one sequencer step for every incoming pulse.
+  - ÷8
+  - ÷4
+  - ÷2
+  - ×1
+  - ×2
+  - ×4
+  - ×8
+
+  The selected ratio is applied to the incoming 24 PPQN clock. Ratio changes are synchronized to the next beat boundary. Direct mode is the default setting.
+
+- **Pulse In 2:** gate input for double speed. A high gate doubles the sequencer step rate.
+
+The external clock ratios only affect Pulse In 1. USB MIDI Clock retains its standard timing and is not affected by these settings.
 
 ## Inputs
 
@@ -75,7 +117,7 @@ With no MIDI clock and no cable in Pulse In 1, the internal clock runs at the te
 | Audio In 2 | Second external audio input, summed with Audio In 1. The white-noise generator remains active independently. |
 | CV In 1 | Controls the main audio VCA. If unpatched, the VCA is fully open. |
 | CV In 2 | Overrides the internal crossfader CV. |
-| Pulse In 1 | External clock input. |
+| Pulse In 1 | External 24 PPQN clock input. |
 | Pulse In 2 | Gate input for double-speed operation. |
 
 ## Outputs
@@ -84,7 +126,7 @@ With no MIDI clock and no cable in Pulse In 1, the internal clock runs at the te
 | --- | --- |
 | Audio Out 1 | Main output: external audio / white-noise crossfade, followed by effects and the VCA. |
 | Audio Out 2 | Independent white-noise output, taken before the crossfader and VCA. |
-| CV Out 1 | Sequencer CV, updated on every step, including skipped steps; range 0–5 V. |
+| CV Out 1 | Sequencer CV, updated on every step, including skipped steps. In Stop mode, it can be configured with a 1 V/octave quantizer, selectable scales, base voltage ranges and chromatic transposition. |
 | CV Out 2 | Exponential AD envelope, triggered by played steps; range 0–5 V. |
 | Pulse Out 1 | 5 ms trigger for a played step. |
 | Pulse Out 2 | 5 ms trigger for a skipped step. |
@@ -95,7 +137,7 @@ Each step generates a random value. At the minimum Main setting, a new value is 
 
 Y controls the probability of skipping a step, up to 95%. A played step sends a trigger to Pulse Out 1 and triggers the AD envelope on CV Out 2. A skipped step sends a trigger to Pulse Out 2 and does not trigger the envelope.
 
-CV Out 1 is updated on every step, whether the step is played or skipped.
+CV Out 1 is updated on every step, whether the step is played or skipped. In Stop mode (Z Up), its quantization, base voltage range and chromatic transposition can be configured independently.
 
 ## Audio path
 
@@ -116,7 +158,7 @@ The effects are adjusted in Z Down mode:
 - **Distortion:** aggressive saturation.
 - **Main:** dry/wet amount.
 - **X:** blend between Bitcrusher and Distortion.
-- **Y:** internal tempo.
+- **Y:** internal tempo, or external clock ratio when Pulse In 1 is selected.
 
 The effects are placed after the crossfader and before the VCA.
 
