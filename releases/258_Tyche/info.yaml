@@ -1,12 +1,14 @@
 draft: false
 Name: Tyche
-short-description: "A probability-based sequencer: a little different each loop, but always your tune."
+short-description: "A probability-based sequencer for loops that never get boring: familiar, but always fluctuating."
 summary: >
-  A probability-based sequencer (a "seqwhenser", if you will). Give every step its own chance of triggering: choose
-  which loops it plays in, and the probability it will play in those loops. Then manipulate your tune with chance:
-  thin it out or fill it in, offset the probabilities along the sequence, transpose the melody, flip its direction,
-  throw in ratchets, or let things evolve with input voltages. Eight scales; a second voice for the skipped notes;
-  follows an external clock; remembers your sequence. Two versions: 8 steps (start here) and 16 steps.
+  A probability-based sequencer (a "seqwhencer", if you will). As well as programming pitch and length, you give
+  every step in your pattern its own chance of triggering: choose which loops it plays in, and the probability it
+  will play in those loops. Then vary your entire loop with performance-friendly features: increase or decrease the
+  (relative) probability of all steps simultaneously ('thinning out' or 'filling in' the pattern), offset the
+  probabilities of each step along the sequence, transpose the melody, flip its direction, throw in ratchets, or let
+  things evolve with input voltages. Eight scales; a second voice for the skipped steps; follows an external clock;
+  remembers your sequence. Two versions: 8 steps (start here) and 16 steps.
 Language: "C++ (Pico SDK + ComputerCard)"
 Creator: "Joe Hedinger (isbn)"
 Version: "1.8.1"
@@ -17,7 +19,7 @@ uf2:
     name: Tyche 1.8.1, 16 steps (for longer melodies)
 Status: "Beta"
 date-created: 2026-12-19
-date-updated: 2026-12-20
+date-updated: 2026-12-21
 tags:
   - sequencer
   - cv
@@ -33,17 +35,17 @@ panel:
       type: pulse
       description: "A pulse ratchets the next step: if it plays, it becomes 2, 3 or 4 quick, short hits of the same note (a random number each time). Ignored while stopped. A cable with nothing on the other end: the card's own random ratchets, about every other loop; once two real pulses arrive within 4 s, only yours, until unplugged. Pulses count once they last 0.5 ms, so stray spikes are ignored."
     - id: CVIn1
-      name: Evolve Chance
+      name: Evolve Whether
       type: cv
-      description: "Once a loop, one random step's chance changes for good: positive = likelier, negative = rarer (25 % at 5 V). No cable: nothing. A cable with nothing on the other end: the card's own random."
+      description: "Once a loop, one random step's whether (its chance) changes for good: positive = likelier, negative = rarer (25 % at 5 V). No cable: nothing. A cable with nothing on the other end: the card's own random."
     - id: CVIn2
-      name: Evolve Loops
+      name: Evolve When
       type: cv
-      description: "Once a loop, one random step's loops move a notch for good (every, 1 of 2 or 2 of 2, 1 of 4): positive = rarer. No cable: nothing. A cable with nothing on the other end: the card's own random."
+      description: "Once a loop, one random step's when (which loops it plays in) moves a notch for good (every, 1 of 2 or 2 of 2, 1 of 4): positive = rarer. No cable: nothing. A cable with nothing on the other end: the card's own random."
     - id: AudioIn1
       name: Reset
       type: pulse
-      description: Rising past about +1 V makes the next step step 1.
+      description: Rising past about +1 V (for at least 0.5 ms, so stray spikes are ignored) makes the next step step 1.
     - id: AudioIn2
       name: Transpose
       type: cv
@@ -52,11 +54,11 @@ panel:
     - id: PulseOut1
       name: Voice 1 Trigger
       type: pulse
-      description: A 10 ms pulse for every note that plays.
+      description: A 10 ms pulse for every note that plays (2, 3 or 4 quick ones when a step is ratcheted).
     - id: PulseOut2
       name: Voice 2 Trigger
       type: pulse
-      description: A 10 ms pulse for every step that doesn't play (the off-notes).
+      description: A 10 ms pulse for every skipped step (one that doesn't play).
     - id: CVOut1
       name: Voice 1 Pitch
       type: cv
@@ -64,7 +66,7 @@ panel:
     - id: CVOut2
       name: Voice 2 Pitch
       type: cv
-      description: 1 V/oct, calibrated. Each off-note's own pitch.
+      description: 1 V/oct, calibrated. Each skipped step's own pitch.
     - id: AudioOut1
       name: Voice 1 Length
       type: cv
@@ -72,32 +74,39 @@ panel:
     - id: AudioOut2
       name: Voice 2 Length
       type: cv
-      description: The same for voice 2 (each off-note's own length).
+      description: The same for voice 2 (each skipped step's own length).
 
 controls:
   switch:
-    up: { name: Chance / Performance 2, description: "Stopped: which loops and the chance of the picked step. Playing: loop length, chance offset, all chances." }
-    middle: { name: Steps / Performance, description: "Stopped: pick a step, its pitch and length. Playing: transpose, direction, tempo." }
-    down: { name: Key, description: "Hold and turn X for the root, Y for the scale (stopped or playing; while playing, from the next loop)." }
-    tap: { name: Start / Stop, description: "A quick tap, acted on release: start (always from step 1) or stop." }
+    up: { name: When & Whether, description: "Stopped: when and whether the picked step plays; the step lights show each step's whether. Playing: loop length, offset, whether for every step." }
+    middle: { name: Pitch & Length, description: "Stopped: pick a step, set its pitch and length; every change plays the step. Playing: transpose, direction, tempo." }
+    down: { name: Key, description: "Hold and turn X for the root, Y for the scale; each change plays a quick run up an octave (stopped or playing; while playing, from the next loop). Hold Z down while switching on for a factory reset: the lights sweep, and letting go gives a new tune." }
+    tap: { name: Start / Stop, description: "A quick tap, acted on release: start (always from step 1) or stop. While playing, each step's light comes on in turn: bright when it sounds, dim when it rests." }
   knobs:
-    - main: { name: Step, description: "Stopped: picks a step (1 to 8, or 1 to 16 in the 16-step version). Playing: transpose (i, ii, iii... and the octave)." }
-      x: { name: Pitch, description: "Stopped: the step's pitch (12 o'clock = root). Playing: direction (backwards, ping-pong, random, forwards)." }
-      y: { name: Length, description: "Stopped: the step's length, blip to longest. Playing: tempo 20-240 BPM, or Diviply with a clock." }
+    - main: { name: Step, description: "Stopped: moves through the sequence, picking a step to edit (1 to 8, or 1 to 16 in the 16-step version); each step plays as you pass it, and its light comes on. Playing: transpose (i, ii, iii... and the octave), from the next loop; the lights count the scale step." }
+      x: { name: Pitch, description: "Stopped: the step's pitch, two octaves either side of the root (12 o'clock); the step plays each new note and the lights count its place in the scale (one light for i, up to six for vi, none for vii). Waits until you turn past the current note (where X points blinks). Playing: direction (backwards, ping-pong, random, forwards), from the next loop; one light per choice." }
+      y: { name: Length, description: "Stopped: the step's length, blip to longest; the step plays at each new length, and the lights show a bar. Playing: tempo 20-240 BPM (120 at 12 o'clock), or divide/multiply a clock in Pulse In 1 (/4 to x4); the lights show a bar." }
     - when: { z: up }
-      main: { name: Step, description: "Stopped: picks a step. Playing: loop length 1 to 8 (or 16)." }
-      x: { name: Which Loops, description: "Stopped: every loop, loop 1 of 2, loop 2 of 2 or loop 1 of 4. Playing: chance offset (slides chances and loops along, up to 4 steps either way, or 8 in the 16-step version)." }
-      y: { name: Chance, description: "Stopped: the step's chance in those loops, never to always. Playing: all chances (fully clockwise: every step plays on every loop)." }
+      main: { name: Step, description: "Stopped: picks a step; it plays as you pass it. Playing: loop length 1 to 8 (or 16), from the next loop; the lights show a bar." }
+      x: { name: When, description: "Stopped: when the step plays: every loop, loop 1 of 2, loop 2 of 2 or loop 1 of 4; its light flashes its when in time with the tempo. Playing: offset, at once (slides every step's when and whether along, up to 4 steps either way, or 8 in the 16-step version); the step lights show the new whethers." }
+      y: { name: Whether, description: "Stopped: whether the step plays: its chance in those loops, never (a rest) to always; it plays (silent at 0 %), and the step lights show each step's whether. Playing: whether for every step at once (fully clockwise: every step plays on every loop); the step lights brighten or fade." }
     - when: { z: down }
       main: { name: Step, description: "Stopped: picks a step, to hear the sequence in the new key. Playing: nothing." }
-      x: { name: Root, description: Root note C to B. }
-      y: { name: Scale, description: One of eight scales. }
+      x: { name: Root, description: "Root note C to B; a quick run up an octave plays, and the lights show a bar." }
+      y: { name: Scale, description: "One of eight scales (major pentatonic, major, Mixolydian, Dorian, minor pentatonic, blues, natural minor, Phrygian); a quick run up an octave plays, and the lights show a bar." }
   leds:
     - display: list
       items:
-        - { id: LED0, name: Steps 1-4, description: "On while steps 1-4 are shown. (16 steps: left on = 1-4, right on = 5-8, left on + right dim = 9-12, left dim + right on = 13-16.)" }
-        - { id: LED1, name: Steps 5-8, description: "On while steps 5-8 are shown." }
-        - { id: LED2, name: Step 1 / 5, description: "The step; with Z up, brightness = its chance." }
+        - { id: LED0, name: Steps 1-4, description: "On while you're in steps 1-4. (16 steps: left on = 1-4, right on = 5-8, left on + right dim = 9-12, left dim + right on = 13-16.) While you turn a knob, all six lights show its setting instead: a bar, or the scale step (one light for i, up to six for vi)." }
+        - { id: LED1, name: Steps 5-8, description: "On while you're in steps 5-8." }
+        - { id: LED2, name: Step 1 / 5, description: "The step: on when picked; while playing, bright when it sounds, dim when it rests, and it flashes twice when CV In 1 or 2 changes it. While playing, turning X (Z middle) makes the four step lights show the direction: backwards, ping-pong, random, forwards." }
         - { id: LED3, name: Step 2 / 6 }
         - { id: LED4, name: Step 3 / 7 }
         - { id: LED5, name: Step 4 / 8 }
+    - when: { z: up }
+      display: list
+      items:
+        - { id: LED2, name: Step 1 / 5 whether, description: "Brightness = the step's whether (a rest is dark). Stopped, the picked step flashes its when in time with the tempo: every beat, every other beat (1 of 2 or 2 of 2) or every fourth beat (1 of 4). Fully clockwise on Y while playing, all four are full." }
+        - { id: LED3, name: Step 2 / 6 whether }
+        - { id: LED4, name: Step 3 / 7 whether }
+        - { id: LED5, name: Step 4 / 8 whether }
