@@ -1,0 +1,61 @@
+draft: false
+Name: DMG
+short-description: Use your workshop system to run gameboy ROMs
+summary: This card implements an emulator for the original gameboy (DMG), capable of running ROM images with relatively accurate sound emulation. It can be used to run chiptune software such as LSDJ or Orca (DMG port). More generally, cartridge images up to 1MB and with up to 128KB battery RAM should work, running at full speed. Cartidge images are stored on the card, so a card swap is more or less equivalent to a cartridge swap, which is neat! Headless usage is possible, though the option to connect a screen to your workshop system makes the emulator vastly more useful. See the schematic in the repo if you want to try this out.
+Language: C++ (ComputerCard)
+Creator: tijmend
+Version: "0.2"
+Status: Released
+date-created: 2026-11-22
+date-updated: 2026-12-14
+License: GPL-3.0-or-later
+uf2:
+  - path: uf2/gb_v0_2.uf2
+    name: 894_DMG V0.2
+panel:
+  outputs:
+    - id: CVOut1
+      type: cv
+      name: Ch1 cv
+      description: "Calibrated CV output reflecting Channel 1 (pulse oscillator) frequency as v/oct"
+    - id: CVOut2
+      type: cv
+      name: Ch2 cv
+      description: "Calibrated CV output reflecting Channel 2 (pulse oscillator) frequency as v/oct"
+    - id: AudioOut1
+      type: audio
+      name: audio L
+      description: emulator sound output (L)
+    - id: AudioOut2
+      type: audio
+      name: audio R
+      description: emulator sound output (R)
+    - id: PulseOut1
+      type: pulse
+      name: Ch1 pulse
+      description: Pulse output reflecting Channel 1 envelope trigger (register write)
+    - id: PulseOut2
+      type: pulse
+      name: Ch2 pulse
+      description: Pulse output reflecting Channel 2 envelope trigger (register write)
+controls:
+  knobs:
+    - main:
+        name: pitch
+        description: Knob for pitch shifting audio output
+    - x:
+        name: transpose 1
+        description: Knob for transposing channel 1 CV
+    - y:
+        name: transpose 2
+        description: Knob for transposing channel 2 CV
+  switch:
+    up:
+      name: mute Ch1/2
+      description: Mute channels 1 and 2 and map channel 3 to audio L and channel 4 to audio R
+    middle:
+      name: main audio
+      description: main mix appears at audio L/R
+    down:
+      name: start
+      description: Momentory toggle maps to joypad start button

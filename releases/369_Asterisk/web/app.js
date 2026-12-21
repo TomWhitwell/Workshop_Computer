@@ -1,4 +1,4 @@
-import {message,controlsPayload,parseStatus,parsePatch,patchDocument,readPatchDocument,mixPayload,scalePayload,scaleNames} from './protocol.js?v=1.2';
+import {message,controlsPayload,parseStatus,parsePatch,patchDocument,readPatchDocument,mixPayload,scalePayload,scaleNames,densityPayload,hitCount} from './protocol.js?v=1.3';
 const $=id=>document.getElementById(id);
 const roles=['LOW','SNAP','TICK','BASS','CHIME','GHOST'];
 const engines=['SUB KICK','SUB SNARE','NOISE','FM','ADDITIVE','WAVEFOLD','FOLD KICK','BASS','KICK','FM KICK','SNARE','CLAP','HAT','TOM'];
@@ -7,14 +7,17 @@ let state=null,desired={bpm10:0,mute:0,solo:0,delay:100,delayMode:0,delayTime:0,
 let lastReply=0,receivedAt=0,baseTime=0,sendTimer=0,pollTimer=0,connectTimeout=0,dragSource=-1,selectedLane=-1,lastDraw=0,previewClock=0;
 let previewSeed=369,previewGeneration=1,lastScene=0,flashUntil=0,diagnosticBase=null,saveRequest=null;
 let mixTimer=0;const mixDirty=new Map(),mixPending=new Map();
+const densityDraft=Array(6).fill(null);
 const rows=roles.map((role,i)=>{
  const row=document.createElement('div');row.className='voice';row.dataset.lane=i;
- row.innerHTML=`<span class="voice-number">0${i+1}</span><button class="voice-identity" data-lane="${i}" aria-label="Select ${role}" aria-describedby="drag-hint" aria-pressed="false" disabled><svg viewBox="0 0 25 25" aria-hidden="true"><path d="${glyphs[i]}"/></svg><span class="voice-label"><span class="voice-name">${role}</span><span class="engine-name">—</span></span></button><button class="voice-toggle voice-random" aria-label="Randomize ${role} sound and rhythm" title="Randomize sound and rhythm" disabled><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 13V87M18 31L82 69M18 69L82 31"/></svg></button><button class="voice-toggle mute" aria-label="Mute ${role}" aria-pressed="false" disabled>M</button><button class="voice-toggle solo" aria-label="Solo ${role}" aria-pressed="false" disabled>S</button><div class="voice-mix" id="mix-${i}"><div class="mix-control level-control"><div class="mix-heading"><label for="level-${i}">LEVEL</label><output for="level-${i}">—</output></div><input id="level-${i}" class="mix-level" type="range" min="0" max="100" step="1" value="50" aria-label="${role} level" disabled></div><div class="mix-control pan-control"><div class="mix-heading"><label for="pan-${i}">PAN</label><output for="pan-${i}">—</output></div><div class="pan-track"><input id="pan-${i}" class="mix-pan" type="range" min="0" max="200" step="1" value="100" aria-label="${role} pan" disabled></div></div><div class="mix-control send-control"><div class="mix-heading"><label for="send-${i}">DELAY SEND</label><output for="send-${i}">—</output></div><input id="send-${i}" class="mix-send" type="range" min="0" max="100" step="1" value="0" aria-label="${role} delay send" disabled></div></div>`;
+ row.innerHTML=`<span class="voice-number">0${i+1}</span><button class="voice-identity" data-lane="${i}" aria-label="Select ${role}" aria-describedby="drag-hint" aria-pressed="false" disabled><svg viewBox="0 0 25 25" aria-hidden="true"><path d="${glyphs[i]}"/></svg><span class="voice-label"><span class="voice-name">${role}</span><span class="engine-name">—</span></span></button><button class="voice-toggle voice-random" aria-label="Randomize ${role} sound and rhythm" title="Randomize sound and rhythm" disabled><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 13V87M18 31L82 69M18 69L82 31"/></svg></button><button class="voice-toggle mute" aria-label="Mute ${role}" aria-pressed="false" disabled>M</button><button class="voice-toggle solo" aria-label="Solo ${role}" aria-pressed="false" disabled>S</button><div class="voice-mix" id="mix-${i}"><div class="mix-control density-control"><div class="mix-heading"><label for="density-${i}">DENSITY</label><output for="density-${i}">—</output></div><input id="density-${i}" class="mix-density" type="range" min="0" max="16" step="1" value="0" aria-label="${role} density" disabled></div><div class="mix-control level-control"><div class="mix-heading"><label for="level-${i}">LEVEL</label><output for="level-${i}">—</output></div><input id="level-${i}" class="mix-level" type="range" min="0" max="100" step="1" value="50" aria-label="${role} level" disabled></div><div class="mix-control pan-control"><div class="mix-heading"><label for="pan-${i}">PAN</label><output for="pan-${i}">—</output></div><div class="pan-track"><input id="pan-${i}" class="mix-pan" type="range" min="0" max="200" step="1" value="100" aria-label="${role} pan" disabled></div></div><div class="mix-control send-control"><div class="mix-heading"><label for="send-${i}">DELAY SEND</label><output for="send-${i}">—</output></div><input id="send-${i}" class="mix-send" type="range" min="0" max="100" step="1" value="0" aria-label="${role} delay send" disabled></div></div>`;
  $('voices').append(row);
  row.querySelector('.voice-random').onclick=()=>{selectVoice(i);operation(5,[i]);};
  row.querySelector('.mix-pan').oninput=e=>queueMix(i,0,Number(e.target.value));
  row.querySelector('.mix-send').oninput=e=>queueMix(i,1,Number(e.target.value));
  row.querySelector('.mix-level').oninput=e=>queueMix(i,2,Number(e.target.value));
+ row.querySelector('.mix-density').oninput=e=>queueDensity(i,Number(e.target.value));
+ row.querySelector('.mix-density').onchange=e=>queueDensity(i,Number(e.target.value));
  row.querySelector('.mute').onclick=()=>{desired.mute^=1<<i;queueControls();};
  row.querySelector('.solo').onclick=()=>{desired.solo^=1<<i;queueControls();};
  const identity=row.querySelector('.voice-identity');
@@ -61,6 +64,20 @@ function reconcileMix(incoming){
   actual[name]=p.value;actual.mixFlags|=1<<p.field;
  }
 }
+// Keep at most one firmware operation in flight; retain only the latest targets.
+function queueDensity(lane,count){
+ if(!canEdit()||saveRequest||(state.busy&&!waitingOp?.density))return;
+ if(!Number.isInteger(count)||count<0||count>state.tracks[lane].length)return;
+ densityDraft[lane]=count;flushDensity();update();
+}
+function flushDensity(){
+ if(!canEdit()||state.busy||waitingOp||saveRequest)return;
+ for(let lane=0;lane<6;lane++){
+  const count=densityDraft[lane];if(count===null)continue;
+  if(count===hitCount(state.tracks[lane].pattern)){densityDraft[lane]=null;continue;}
+  operation(10,densityPayload(lane,count,state.generation));return;
+ }
+}
 function clearDrag(){dragSource=-1;rows.forEach(r=>r.classList.remove('drag-over','drag-source'));}
 function notice(text){$('notice').textContent=text;}
 function canEdit(){return !!state&&(mode==='preview'||mode==='connected');}
@@ -94,15 +111,16 @@ $('clear-solo').onclick=()=>{desired.solo=0;queueControls();};
 const offlineScale=new Option('—','');offlineScale.disabled=true;
 $('scale').replaceChildren(offlineScale,...scaleNames.map((name,i)=>new Option(name,i)));
 $('scale').onchange=()=>{if(!canEdit()||state.busy||saveRequest){update();return;}const value=Number($('scale').value);if(value===state.scale)return;operation(9,scalePayload(value,state.generation));};
-function operation(type,payload){if(!canEdit()||state.busy||saveRequest)return;
+function operation(type,payload){if(!canEdit()||state.busy||saveRequest)return;if(type!==10)densityDraft.fill(null);
  if(mode==='preview'){
   if(type===3){const manual=desired.bpm10;state=makePreview();state.bpm10=manual;state.mute=desired.mute;state.solo=desired.solo;state.delay=desired.delay;state.delayMode=desired.delayMode;state.delayTime=desired.delayTime;state.autoPan=desired.autoPan;state.audible=(desired.solo||63)&~desired.mute&63;state.actualBpm10=manual||state.generatedBpm10;state.period=7200000/state.actualBpm10;previewClock=performance.now();}
+  else if(type===10){const t=state.tracks[payload[0]],n=t.length,k=payload[1];let p=t.pattern>>>0;while(hitCount(p)>k){for(let i=n-1;i>=0;i--)if(p&(1<<i)){p=(p&~(1<<i))>>>0;break;}}while(hitCount(p)<k){for(let i=0;i<n;i++)if(!(p&(1<<i))){p=(p|(1<<i))>>>0;break;}}t.pattern=p;state.generation=previewGeneration++;}
   else if(type===9){state.scale=payload[0];state.generation=previewGeneration++;}
   else if(type===5){const i=payload[0];state.tracks[i]=makePreview().tracks[i];state.generation=previewGeneration++;}
   else{const [a,b]=payload;const fa=state.tracks[a].mixFlags,fb=state.tracks[b].mixFlags;state.tracks[a].mixFlags=(fa&4)|(fb&3);state.tracks[b].mixFlags=(fb&4)|(fa&3);for(const key of ['kind','pan','send'])[state.tracks[a][key],state.tracks[b][key]]=[state.tracks[b][key],state.tracks[a][key]];state.generation++;previewGeneration=Math.max(previewGeneration,state.generation+1);}
-  flashUntil=performance.now()+140;notice('Preview · no audio.');update();return;
+  densityDraft.fill(null);flashUntil=performance.now()+140;notice('Preview · no audio.');update();return;
  }
- flushControls();flushMix();try{pendingSeq=send(type,payload);pendingSince=performance.now();waitingOp={seq:pendingSeq,generation:state.generation,since:pendingSince,scale:type===9?payload[0]:null};state.busy=true;update();notice(type===9?'Preparing the scale for the next clock step…':type===3?'Preparing a new scene…':type===5?`Preparing ${roles[payload[0]]}…`:type===6?'Preparing the saved patch…':'Preparing the sound swap for the next clock step…');}catch(e){disconnect(e.message);}
+ if(type!==10||sendTimer)flushControls();if(type!==10||mixDirty.size)flushMix();try{pendingSeq=send(type,payload);pendingSince=performance.now();waitingOp={seq:pendingSeq,generation:state.generation,since:pendingSince,scale:type===9?payload[0]:null,density:type===10?{lane:payload[0],count:payload[1]}:null};state.busy=true;update();notice(type===10?'Preparing density for the next clock step…':type===9?'Preparing the scale for the next clock step…':type===3?'Preparing a new scene…':type===5?`Preparing ${roles[payload[0]]}…`:type===6?'Preparing the saved patch…':'Preparing the sound swap for the next clock step…');}catch(e){disconnect(e.message);}
 }
 function swap(a,b){operation(4,[a,b]);}
 $('randomize').onclick=()=>operation(3,[]);
@@ -117,28 +135,33 @@ function onMidi(e){
  if(mode!=='connecting'&&mode!=='connected')return;
  clearTimeout(connectTimeout);lastReply=receivedAt=performance.now();
  if(mode==='connecting'){mode='connected';diagnosticBase=incoming.underruns;selectVoice(0);notice('Connected to Asterisk Workshop.');}
+ const densityOp=waitingOp?.density;
+ const densityConfirmed=!!densityOp&&incoming.generation===((waitingOp.generation+1)&0x1fffff)&&incoming.ack===waitingOp.seq&&incoming.result===0&&hitCount(incoming.tracks[densityOp.lane].pattern)===densityOp.count;
+ if(state&&incoming.generation!==state.generation&&!densityConfirmed)densityDraft.fill(null);
+ if(densityConfirmed&&densityDraft[densityOp.lane]===densityOp.count)densityDraft[densityOp.lane]=null;
+ if(densityOp&&incoming.ack===waitingOp.seq&&incoming.result>0)densityDraft.fill(null);
  reconcileMix(incoming);
  if((pendingSeq===null&&!sendTimer)||incoming.ack===pendingSeq){desired={bpm10:incoming.bpm10,mute:incoming.mute,solo:incoming.solo,delay:incoming.delay,delayMode:incoming.delayMode,delayTime:incoming.delayTime,autoPan:incoming.autoPan};if(incoming.ack===pendingSeq){pendingSeq=null;if(incoming.result)notice(incoming.result===2?'This change exceeds the audio budget. The current patch is unchanged.':'The card is preparing another change. Try again when it is ready.');}}
  if(waitingOp&&incoming.ack===waitingOp.seq&&incoming.result===2)notice('This change exceeds the audio budget. The current patch is unchanged.');
- if(waitingOp){if(incoming.generation!==waitingOp.generation||(incoming.ack===waitingOp.seq&&incoming.result>0))waitingOp=null;else if(incoming.busy||performance.now()-waitingOp.since<1600)incoming.busy=true;else{waitingOp=null;notice('The last sound change was not confirmed. Try again.');}}
+ if(waitingOp){if(incoming.generation!==waitingOp.generation||(incoming.ack===waitingOp.seq&&incoming.result>0))waitingOp=null;else if(incoming.busy||performance.now()-waitingOp.since<1600)incoming.busy=true;else{waitingOp=null;densityDraft.fill(null);notice('The last sound change was not confirmed. Try again.');}}
  if(lastScene&&incoming.generation!==lastScene){flashUntil=performance.now()+140;notice('Scene updated.');}lastScene=incoming.generation;
  if(saveRequest&&incoming.ack===saveRequest.seq&&incoming.result){saveRequest=null;notice('The card is busy. Save again when it is ready.');}
- state=incoming;baseTime=incoming.elapsed/48;update();
+ state=incoming;baseTime=incoming.elapsed/48;flushDensity();update();
 }
 async function bindPorts(inPort,outPort){
  if(input)input.onmidimessage=null;input=inPort;output=outPort;await Promise.all([input.open(),output.open()]);
- input.onmidimessage=onMidi;mode='connecting';state=null;desired={bpm10:0,mute:0,solo:0,delay:100,delayMode:0,delayTime:0,autoPan:0};pendingSeq=null;lastScene=0;
+ densityDraft.fill(null);waitingOp=null;input.onmidimessage=onMidi;mode='connecting';state=null;desired={bpm10:0,mute:0,solo:0,delay:100,delayMode:0,delayTime:0,autoPan:0};pendingSeq=null;lastScene=0;
  notice('Looking for Asterisk Workshop…');update();requestStatus();
  clearInterval(pollTimer);pollTimer=setInterval(()=>{if(document.hidden)return;requestStatus();
   const now=performance.now();if(saveRequest&&now-saveRequest.since>5000){saveRequest=null;notice('Save was not confirmed. Try again.');update();}if(mode==='connected'&&now-lastReply>3000)disconnect('Connection lost. Check the USB cable, then reconnect.');
   if(pendingSeq!==null&&now-pendingSince>1600){pendingSeq=null;notice('The last change was not confirmed. The next update will restore the device values.');}
  },200);
- connectTimeout=setTimeout(()=>{if(mode==='connecting')disconnect('No editor response. Install Asterisk 1.2 firmware for Auto Pan, then connect again.');},5000);
+ connectTimeout=setTimeout(()=>{if(mode==='connecting')disconnect('No editor response. Install Asterisk 1.3 firmware for Density, then connect again.');},5000);
 }
 function disconnect(text='Disconnected. Hardware keeps its current settings.'){
  clearTimeout(connectTimeout);clearTimeout(sendTimer);clearInterval(pollTimer);sendTimer=0;
  if(input){input.onmidimessage=null;input.close().catch(()=>{});}if(output)output.close().catch(()=>{});
- clearMix();input=output=null;mode='offline';state=null;pendingSeq=null;waitingOp=null;saveRequest=null;diagnosticBase=null;clearDrag();selectVoice(-1);notice(text);update();
+ clearMix();densityDraft.fill(null);input=output=null;mode='offline';state=null;pendingSeq=null;waitingOp=null;saveRequest=null;diagnosticBase=null;clearDrag();selectVoice(-1);notice(text);update();
 }
 $('connect').onclick=async()=>{
  if(mode==='connected'||mode==='connecting'){disconnect();return;}
@@ -158,7 +181,7 @@ $('connect').onclick=async()=>{
 $('use-ports').onclick=async()=>{$('ports-dialog').close();try{await bindPorts(midi.inputs.get($('input-port').value),midi.outputs.get($('output-port').value));}catch(e){disconnect(e.message);}};
 function rand(){previewSeed^=previewSeed<<13;previewSeed^=previewSeed>>>17;previewSeed^=previewSeed<<5;return (previewSeed>>>0)/4294967296;}
 function makePreview(){const lengths=[16,12,16,16,11,15],counts=[4,3,9,5,4,6];return {bpm10:0,generatedBpm10:Math.round(95+rand()*55)*10,actualBpm10:1200,source:0,step:1,elapsed:0,period:6000,swing:2300,generation:previewGeneration++,scale:Math.floor(rand()*6),running:true,busy:false,mute:0,solo:0,delay:100,delayMode:0,delayTime:0,autoPan:0,delayUnits:[9,12,18,24][Math.floor(rand()*4)],audible:63,filter:2048,decay:2048,heat:1100,underruns:0,midiOverflows:0,tracks:lengths.map((n,i)=>{let pattern=0;const rotation=Math.floor(rand()*n);for(let j=0;j<n;j++)if((j*counts[i])%n<counts[i])pattern+=(2**((j+rotation)%n));return {length:n,kind:([8,10,12,7,4,3][i]+(rand()>.8?1:0))%14,pattern,pan:i===0?100:Math.round(20+rand()*160),send:Math.round(rand()*[0,15,18,8,40,35][i]),level:Math.round([[70,90],[45,68],[18,36],[40,60],[20,40],[14,30]][i][0]+rand()*[20,23,18,20,20,16][i]),mixFlags:0};})};}
-$('preview').onclick=()=>{clearMix();if(mode==='connected'||mode==='connecting')disconnect();if(mode==='preview'){mode='offline';state=null;notice('Disconnected.');}else{mode='preview';state=makePreview();state.actualBpm10=state.generatedBpm10;state.period=7200000/state.actualBpm10;desired={bpm10:0,mute:0,solo:0,delay:100,delayMode:0,delayTime:0,autoPan:0};previewClock=performance.now();selectVoice(selectedLane<0?0:selectedLane);notice('Preview · no audio.');}update();};
+$('preview').onclick=()=>{clearMix();densityDraft.fill(null);if(mode==='connected'||mode==='connecting')disconnect();if(mode==='preview'){mode='offline';state=null;notice('Disconnected.');}else{mode='preview';state=makePreview();state.actualBpm10=state.generatedBpm10;state.period=7200000/state.actualBpm10;desired={bpm10:0,mute:0,solo:0,delay:100,delayMode:0,delayTime:0,autoPan:0};previewClock=performance.now();selectVoice(selectedLane<0?0:selectedLane);notice('Preview · no audio.');}update();};
 $('save-patch').onclick=()=>{
  if(mode!=='connected'||state.busy||saveRequest)return;
  flushControls();flushMix();try{pendingSeq=send(7);pendingSince=performance.now();saveRequest={seq:pendingSeq,since:pendingSince};notice('Saving patch…');update();}catch(e){disconnect(e.message);}
@@ -197,6 +220,8 @@ function update(){
   const m=r.querySelector('.mute'),s=r.querySelector('.solo'),v=r.querySelector('.voice-identity');m.disabled=s.disabled=!on;v.disabled=!on||state.busy||!!saveRequest;r.querySelector('.voice-random').disabled=!on||state.busy||!!saveRequest;
   m.setAttribute('aria-pressed',!!(desired.mute&(1<<i)));s.setAttribute('aria-pressed',!!(desired.solo&(1<<i)));
   const track=on?state.tracks[i]:{pan:100,send:0,level:50,mixFlags:0};
+  const density=r.querySelector('.mix-density'),count=on?(densityDraft[i]??(waitingOp?.density?.lane===i?waitingOp.density.count:hitCount(track.pattern))):0;
+  density.disabled=!on||(state.busy&&!waitingOp?.density)||!!saveRequest;density.max=on?track.length:16;density.value=count;density.style.setProperty('--amount',(on?count/track.length*100:0)+'%');density.setAttribute('aria-valuetext',on?`${count} hits in ${track.length} steps`:'Disconnected');r.querySelector('.density-control output').textContent=on?`${count} / ${track.length}`:'—';
   const pan=r.querySelector('.mix-pan'),sendControl=r.querySelector('.mix-send'),level=r.querySelector('.mix-level');
   level.disabled=pan.disabled=sendControl.disabled=!on||state.busy||!!saveRequest;pan.value=track.pan;sendControl.value=track.send;level.value=track.level;level.style.setProperty('--amount',track.level+'%');r.querySelector('.level-control output').textContent=on?track.level+'%':'—';
   pan.style.setProperty('--pan-start',Math.min(50,track.pan/2)+'%');pan.style.setProperty('--pan-end',Math.max(50,track.pan/2)+'%');sendControl.style.setProperty('--amount',track.send+'%');

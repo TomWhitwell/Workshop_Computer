@@ -133,14 +133,12 @@ Lucier mode is slightly different in its operation. It is not a pitch sequencer 
 
 Because every generation is the previous one filtered again through the room, spoken words gradually dissolve and the room's own resonant frequencies build up in their place. The Main, X and Y knobs (Output Level, Persistence, Limiter — see Controls above) are there to shape how quickly and how cleanly that drift happens, without needing to touch the external mixer or amp for every adjustment. As a recommended starting point: get a clean, unclipped signal on the panel LEDs while recording, leave Persistence (X) and the Limiter (Y) around the middle, and adjust from there.
 
-About this card
-----------------
 
-| | |
-| :---- | :---- |
-| Creator | James Saunders |
-| Language | C++ (ComputerCard) |
-| Version | 1.2.0 |
-| Status | Released |
-| Created | 2026-07-04 |
-| Updated | 2026-09-16 |
+**CREDITS**
+
+**Firmware**
+The firmware for this card was written with Claude (Anthropic), using Claude Code and ChatGPT (OpenAI). The card's concept, musical design and behaviour, and its testing on hardware, are by James Saunders.
+
+**Hardware & framework**
+Music Thing Modular Workshop System Computer and the ComputerCard library — Tom Whitwell / Music Thing Modular; ComputerCard by Chris Johnson. The whole card is built on this. (MIT-licensed, header-only.)
+Raspberry Pi Pico SDK / RP2040 — Raspberry Pi Ltd.
