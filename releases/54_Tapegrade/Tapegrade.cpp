@@ -118,6 +118,9 @@ public:
         return Clamp2048(x);
     }
 
+    // readPos has eight fractional bits. Interpolating adjacent samples makes
+    // a moving tape-head position smoother than rounding it to whole samples.
+    // The mask wraps both indices around the power-of-two delay buffer.
     // Linear interpolated delay read.
     inline int32_t ReadDelayInterpolated(int32_t readPos)
     {
@@ -165,6 +168,8 @@ public:
         // Audio 2 dynamically morphs tape wear.
         int32_t tapeCV = AudioIn2();
 
+        // A slow one-pole smoother turns Audio 2 into gradual condition
+        // changes instead of letting its fastest fluctuations jump the tone.
         tapeTypeCV += (tapeCV - tapeTypeCV) >> 8;
 
         // Base tape condition from switch.
@@ -219,6 +224,9 @@ public:
         // Mono tape input.
         delayBuffer[writePos] = inputL;
 
+        // Update the random walk only once per 64 samples for slow wow. The
+        // leak toward zero bounds its long-term drift rather than allowing an
+        // unconstrained random walk to keep accumulating.
         // Random wow drift.
         if ((writePos & 63) == 0)
         {
@@ -240,6 +248,8 @@ public:
         int32_t instabilityDepth =
             512 + (instability >> 1);
 
+        // Slightly different left/right flutter rates and independent wow
+        // walks move the two taps differently, creating stereo width from mono.
         // Flutter oscillator speed.
         flutterPhaseL += 2500 + instability;
         flutterPhaseR += 2700 + instability;
@@ -280,6 +290,9 @@ public:
         // Base tape delay.
         int32_t baseDelay = 1400 << 8;
 
+        // A changing read delay changes playback speed, producing pitch
+        // variation. The fixed delay gives both taps room to move in either
+        // direction; positions use the same eight fractional bits as the reader.
         // Fractional modulated read positions.
         int32_t readL =
             ((writePos << 8) - baseDelay - (modL << 6));
@@ -291,6 +304,8 @@ public:
         int32_t wetL = ReadDelayInterpolated(readL);
         int32_t wetR = ReadDelayInterpolated(readR);
 
+        // These one-pole low-pass states follow the wet signal more slowly as
+        // toneShift increases, making the worn-tape setting progressively darker.
         // Tone shaping.
         toneL += (wetL - toneL) >> toneShift;
         toneR += (wetR - toneR) >> toneShift;
@@ -327,6 +342,8 @@ public:
         int32_t noiseR =
             ((int32_t)(FastRandom() & 255) - 128);
 
+        // Subtract a smoothed noise copy to emphasize hiss over slow noise;
+        // independent random values keep the two channels from matching.
         hissLPFL += (noiseL - hissLPFL) >> 4;
         hissLPFR += (noiseR - hissLPFR) >> 4;
 
@@ -363,6 +380,8 @@ public:
             }
         }
 
+        // Random impulses feed a decaying state so crackle has a short tail
+        // instead of being a stream of isolated full-band sample spikes.
         // Crackle decay.
         crackleLPFL -= crackleLPFL >> 4;
         crackleLPFR -= crackleLPFR >> 4;
