@@ -70,6 +70,8 @@ public:
         float ratenorm =
             (float)modRate / 4095.0f;
 
+        // A squared rate curve gives the phaser more fine adjustment at slow
+        // speeds; tremolo uses the linear curve and covers a faster range.
         float slowAmt = ratenorm * ratenorm;
         float fastAmt = ratenorm;   // from earlier knob normalization
 
@@ -102,6 +104,8 @@ public:
         //----------------------------------------
         // Triangle LFO generator
 
+        // Fold the upper phase bits into a bipolar triangle. The unsigned
+        // phase naturally wraps, so the LFO needs no cycle-reset branch.
         auto triLFO = [](uint32_t p) -> int32_t
         {
             uint32_t v = (p >> 20) & 4095;
@@ -149,8 +153,9 @@ public:
         if (coeff > 2200) coeff = 2200;
         if (coeff < -2200) coeff = -2200;
 
-        // spread stages slightly
-        // spread stages like Grand Orbiter
+        // Offset the four coefficients so their phase shifts are spread out.
+        // Their differing phase responses produce multiple moving notches when
+        // the cascaded signal is mixed with the input.
 
         int32_t c1 = coeff - 300;
         int32_t c2 = coeff - 100;
@@ -170,6 +175,9 @@ public:
         if (c4 > 1800) c4 = 1800;
         if (c4 < -1800) c4 = -1800;
 
+        // First-order all-pass recurrence: x1/y1 retain the previous sample.
+        // Coefficients use 2048 as unity; bounds above keep their magnitude
+        // below one for the nominal filter recurrence.
         auto allpass = [](int32_t x,
                           int32_t a,
                           int32_t &x1,
@@ -197,6 +205,9 @@ public:
         // wet path
         int32_t wet = x;
 
+        // Subtracting the phase-shifted signal from the input creates
+        // frequency-dependent cancellation; the LFO moves those notches.
+        // The wet contribution is deliberately lower than the input.
         // classic phaser mix
         int32_t phaser =
             ((input * 4096) -
@@ -238,6 +249,8 @@ public:
             feedbackAmt =
                 1650 + ((extra * 450) >> 9);
         }
+        // Feed the all-pass output back into the next input to emphasize the
+        // moving resonances. The clamp limits the stored feedback at extremes.
         fb = (wet * feedbackAmt) >> 11;
 
         if (fb > 25000) fb = 25000;
@@ -272,6 +285,8 @@ public:
             //----------------------------------------
             // Sample & Hold (slightly more active)
 
+            // Holding a sample for several audio ticks reduces the effective
+            // update rate. Blend it with the unheld signal to retain presence.
             uint32_t holdLength = 1 + (corruption >> 8);
             if (holdLength > 24) holdLength = 24;  // slightly tighter than before
 
@@ -292,6 +307,8 @@ public:
             uint32_t maskShift = corruption >> 10;
             if (maskShift > 6) maskShift = 6;
 
+            // Dropping low bits quantises amplitude; mixing the result back
+            // with the original makes the degradation less abrupt.
             int32_t crushed = (output >> maskShift) << maskShift;
 
             output = (output * 2560 + crushed * 1536) >> 12;
