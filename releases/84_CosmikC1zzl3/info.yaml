@@ -146,6 +146,14 @@ controls:
             custom slot number."
 host:
   notes: >
+    Potential flash-save risk: both processor cores are not explicitly coordinated
+    during flash writes. A save may hang or fail, and an interrupted write could
+    leave settings or multiple custom slots unreadable. This is a code-level concern,
+    not a confirmed hardware failure. Back up valuable presets and verify recall
+    after restarting.
+
+    Bug reports are welcome in the [Workshop Computer Discord thread](https://discord.com/channels/1210238368898879569/1511809303454158968).
+
     The random-looping sequencer is inspired by Tom Whitwell's [Music Thing Modular
     Turing Machine](https://github.com/TomWhitwell/TuringMachine).
 

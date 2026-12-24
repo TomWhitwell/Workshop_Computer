@@ -163,6 +163,14 @@ controls:
 
 host:
   notes: >-
+    Potential flash-save risk: both processor cores are not explicitly coordinated
+    during flash writes. A save may hang or fail, and an interrupted write could
+    leave settings or multiple custom slots unreadable. This is a code-level concern,
+    not a confirmed hardware failure. Back up valuable presets and verify recall
+    after restarting.
+
+    Bug reports are welcome in the [Workshop Computer Discord thread](https://discord.com/channels/1210238368898879569/1530200097701494865).
+
     Gnarly lets you edit both C1ZZL3 oscillators independently, with four recipe banks,
     ring modulation, and noise/grit. Card 84 Cosmik C1ZZL3 provides a simpler version of
     the phase-distortion synth engine, with Core 1.4 and RAD v9 firmware choices. Like
