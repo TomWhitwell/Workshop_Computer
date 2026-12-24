@@ -127,6 +127,8 @@ public:
             wheelTimer -= 1;
         }
 
+        // Phase accumulators wrap naturally at 32 bits. Squaring the rate
+        // control gives more of the knob travel to slower siren sweeps.
         const int32_t lfoRate = 120 + ((xPlay * xPlay) >> 8);
         const int32_t wobbleRate = 55 + (yPlay >> 5);
         const int32_t wheelRate = 90000000 + (xPlay << 14);
@@ -145,6 +147,8 @@ public:
         const uint32_t phaseStep = (uint32_t)clampInt(baseStep + sweepStep + cvStep + wheelDrop, 250000, 140000000);
         oscPhase += phaseStep;
 
+        // Blend a triangle with a square from the same phase: the square adds
+        // odd harmonics while the triangle keeps a rounder fundamental.
         const int32_t tri = triangle(oscPhase);
         const int32_t square = (oscPhase & 0x80000000u) ? 2047 : -2048;
         const int32_t shape = clampInt(1900 + (cvColor >> 2), 800, 3300);
@@ -156,18 +160,25 @@ public:
         const int32_t drive = 4300 + ((cvColor + 2048) >> 3);
         tone = softClip((tone * drive) >> 12);
 
+        // The slower gate envelope and short noisy hit serve different roles;
+        // taking the larger preserves the attack without summing their gains.
         const int32_t gatedAmp = gateEnv > hitEnv ? gateEnv : hitEnv;
         const int32_t amp = wheelActive ? wheelEnv : (switchPosition == Switch::Middle ? gatedAmp : 4095);
         tone = (tone * amp) >> 12;
         tone = (tone + lastTone) >> 1;
         lastTone = tone;
 
+        // Move the delay tap with a slow triangle to add pitch wobble. The
+        // power-of-two buffer wraps via a mask, so no division is needed in
+        // the audio loop. Tap positions are integer samples, not interpolated.
         const int32_t delayBase = 760 + ((yPlay * yPlay) >> 10);
         const int32_t delayMod = (wobble * (768 + (yPlay >> 3))) >> 12;
         const int32_t delaySamples = clampInt(delayBase + delayMod, 420, kEchoSize - 2);
         const int32_t readIndex = (echoWrite - delaySamples) & (kEchoSize - 1);
         const int32_t delayed = echo[readIndex];
         const int32_t darken = 2 + (yPlay >> 11);
+        // Two one-pole smoothers darken and smear repeats; the second state is
+        // also fed back so each pass loses more high-frequency detail.
         delayFilter += (delayed - delayFilter) >> darken;
         smearFilter += (delayFilter - smearFilter) >> 3;
 
@@ -178,6 +189,8 @@ public:
         int32_t echoIn = tone + ((smearFilter * repeats) >> 12) + (clockDirt >> 5);
         echoIn = softClip(echoIn);
 
+        // Discard low bits before storing the repeat to add quantisation grit
+        // to the echo path while leaving the dry oscillator path separate.
         const int32_t bitLoss = yPlay >> 11;
         echoIn = (echoIn >> bitLoss) << bitLoss;
 
