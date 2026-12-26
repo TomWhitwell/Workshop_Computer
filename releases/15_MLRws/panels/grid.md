@@ -44,6 +44,11 @@ Both pulse-in jacks act as transport-style triggers in grid mode:
 
 Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described in [Hardware in / out](#hardware-in-and-out) above.
 
+## 8x8 grids and Launchpad Mini MK3
+
+The compact 8x8 / Novation Launchpad Mini MK3 interface has its own layout and
+its own documentation: [Launchpad 8x8 guide](launchpad-8x8.md).
+
 ## Track layout
 
 Central to the grid layout on both pages is that the middle six rows of the grid are organized into horizontal tracks, one row per track for tracks 1–6 (top to bottom). The top row is reserved for navigation/patterns/recalls and the bottom row is the master-volume gradient bar.
@@ -60,6 +65,16 @@ The keys at each of the four grid edges have common functionality no matter whic
 ### Page selection
 
 The two grid keys at the top left of the grid control which page is selected between page 1: [CUT](#cut-page-playhead-cutting-and-loop-a-section) and page 2: [REC](#rec-page-input-pan-mixer-reverse-filter-and-speed).
+
+### Patterns, recalls and groups
+
+These are three different tools and easy to confuse:
+
+- **Patterns** are timed loops: they record moves with timing and repeat them.
+- **Recalls** are saved states: they capture how things are set now and jump back to that arrangement.
+- **Groups** are live choke relationships: they decide which track in a set is allowed to sound. They do not store moves or timing.
+
+They combine: group tracks, record a pattern that switches between them, then save a recall of the whole setup.
 
 ### Pattern looper
 
@@ -86,16 +101,14 @@ layer different-length loops.
 ### Recall
 
 Recalls are **instant snapshots** of every track's state (current cut
-position, loop region, speed, reverse, volume, pan, filter, gate flags). They have no
-timing: pressing a recall instantly places all tracks into the snapshot
-state.
+position, loop region, speed, reverse, input channel, volume, pan, filter)
+and the playing patterns. They have no timing: pressing a recall instantly
+places all tracks into the snapshot state.
 
-Recall are controlled by using the second group of 4 dim LEDs to the right of the pattern looper in the top row. Touch an empty recall slot to capture the current configuration as a recall. Recall a captured recall from any other grid state by touching the corresponding recall key. Note that when you are in a grid state that does not correspond to any recorded recall and you switch to a recall with the recall keys, pressing the same recall key will switch you back to your previous state without having to capture that state- so you can easily have momentary switches to recalls without losing progress.
+On a 16-wide grid, the four recall keys are the second group of four LEDs in the top row. On 8×8 they live in the RECALLS page. Tap an empty slot to capture the current state immediately. Tap a saved recall to jump to it; it turns bright while active. Tapping the active recall returns to the state before the recall, so you can use recalls as momentary switches without losing progress. ALT + recall clears it.
 
 Recalls are themselves recorded into patterns, so you can build a pattern
 that triggers different recalls at different times.
-
-Overwriting a recall requires that you clear the old one by holding the delete key then pressing the recall key that you want to clear.
 
 ### Delete
 
@@ -211,11 +224,13 @@ in normal playback mode. Gate-mode state is saved alongside the recall, so each 
 
 ### Track groups
 
-Multiple tracks can be linked into a **group** so that play/pause behaves as a single choke voice across every member.
+Multiple tracks can be linked into a **group**: one choke voice spread across every member. Only one member can sound at a time. Starting a member immediately cuts the playing sibling; tapping the playing member stops the whole group. Think of drum-machine choke groups such as an open/closed hi-hat.
+
+A group only decides **which member is speaking**. It does not share speed, reverse, pan, filter or level between members, and it does not loop or sync them.
 
 - **Create a group**: hold two or more populated play keys (right-most column) at the same time. Tracks without recorded audio are ignored for grouping. As soon as a second populated play key joins, MLRws cancels the pending gated-playback long-press timer on every held key, so none of them will accidentally enter gated playback. When you start releasing the keys, the **first release** commits the group: every populated play key that was simultaneously held at that moment becomes a group, and their play LEDs flash rapidly to confirm. (The remaining held keys' releases are absorbed silently.) Hold just one play key by itself and the original long-press → gated-playback behaviour is unchanged.
 - **Dissolve a group**: hold the **DELETE** key (row 0 ALT). While DELETE is held, MLRws cycles through every existing group, fast-blinking each group's play keys in turn. Each group flashes twice before moving to the next one so you can see which tracks belong to which group. Touch any key on any member row to dissolve that group; the former members' play LEDs blink twice quickly to confirm.
-- **Choke playback**: a group can host at most one playing member at a time. Tapping a stopped member starts it and chokes any sibling that was playing (the playing member stops instantly). Tapping the playing member stops the whole group. 
+- **Choke playback**: a group can host at most one playing member at a time. Tapping a stopped member starts it and chokes any sibling that was playing (the playing member stops instantly). Tapping the playing member stops the whole group.
 - **Persistence**: groups survive a power cycle and are saved to the recall blob when created or dissolved.
 
 ### Recording

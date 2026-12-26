@@ -101,7 +101,7 @@ extern "C" {
 
 #define MLR_NUM_PATTERNS       4
 #define MLR_NUM_RECALLS        4
-#define MLR_PATTERN_MAX_EVENTS 64
+#define MLR_PATTERN_MAX_EVENTS 56
 
 /* Event types stored in pattern/recall event structs */
 #define MLR_EVT_CUT            1

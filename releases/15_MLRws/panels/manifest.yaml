@@ -11,6 +11,11 @@ panels:
     image: grid.svg
     content: grid.md
 
+  - id: launchpad
+    name: "Launchpad 8x8"
+    image: plain.svg
+    content: launchpad-8x8.md
+
   - id: gridless
     name: "Gridless"
     image: gridless.svg
