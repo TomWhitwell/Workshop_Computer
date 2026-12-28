@@ -47,7 +47,7 @@ Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described
 ## Launchpad
 
 Novation Launchpads (Mini MK3, X, Pro MK3 and MK2) have their own layout and documentation:
-[Launchpad 8x8 guide](launchpad-8x8.md). Everything on this page is about
+[Launchpad 8x8 guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md). Everything on this page is about
 monome-style grids, including 8x8 ones.
 
 ## Track layout

@@ -5,9 +5,32 @@ This guide describes the dedicated 8×8 interface built for MLRws on the
 layout. It is separate from the main MLRws
 documentation and covers only the compact layout, its colours and its
 gestures. It is used only when a Launchpad is connected: monome-style grids of
-any size, including 8×8, keep the layout in the [grid docs](grid.md).
+any size, including 8×8, keep the layout in the [grid docs](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid.md).
 
-![Launchpad 8x8 layout](launchpad-8x8-layout.svg)
+![The TRACK, CUT and RECALLS pages on a Launchpad, with a colour key](launchpad-8x8-layout.svg)
+
+### Reading the diagram
+
+The diagram shows the three pages side by side. You see one at a time, and
+switch with the first three pads of the top row (or the round buttons above
+them).
+
+- **TRACK** edits one track: pick it on the second row, then set its input,
+  level, speed, pan, filter and playback on the rows below. The bottom row
+  cuts and loops that track.
+- **CUT** is for playing: one row per track, and each pad jumps to that part
+  of the recording.
+- **RECALLS** has four saved states down the left side, and a column for each
+  track showing what it's doing now.
+
+It's a map of what each pad does and which colour it uses, so TRACK and
+CUT are drawn fully lit. On the Launchpad, most pads are dim or off until they're selected
+or active. On CUT, for example, you see each track's playhead and loop rather
+than solid rows.
+
+Some labels are shortened: **TRK** is TRACK, **SCN** and **RCL** are both the
+RECALLS page, **CPY** is COPY, **CLR** is CLEAR, **UNI** is unity level and
+**GRP** is GROUP.
 
 ## Physical mapping
 
@@ -37,7 +60,7 @@ between the group members, then save a recall of the whole setup.
 |---|---|
 | White | selection, COPY, FLIP, active recall, RECALLS page |
 | Grey | empty or unavailable |
-| Blue-grey | inactive navigation |
+| Blue-grey | controls that are off, such as ALT when it isn't held |
 | Red | recording, delete/CLEAR, errors, ALT |
 | Orange | armed capture, groups, track 5 |
 | Amber | track level, volume, track 4 |
@@ -63,10 +86,10 @@ track 4 amber · track 5 orange · track 6 magenta
 ```text
 col 0     col 1     col 2     col 3   col 4   col 5   col 6   col 7
 TRACK     CUT       RECALLS   P1      P2      P3      P4      ALT
-blue      green     violet    violet  violet  violet  violet  red
+blue      green     white     violet  violet  violet  violet  red
 ```
 
-- The active page is full brightness; inactive pages are dim blue-grey.
+- The active page is full brightness; the other two are dim in their own colours.
 - Patterns are violet when idle/stopped, orange when armed, red while
   recording, and green while playing.
 - ALT is red while held. It is the delete/dissolve/reset modifier.
