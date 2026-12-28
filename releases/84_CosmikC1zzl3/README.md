@@ -14,6 +14,11 @@ or let the Turing machine generate a pattern. The Turing section also sends CV
 and pulses to your other modules. You can import Casio CZ patches in the browser;
 Turing MIDI output is optional and starts off.
 
+The Core and RAD firmware now use ComputerCard 0.4.0. Audio In 1 pitch uses
+the Computer's input calibration when available, with an approximate default
+otherwise. The earlier knob scaling, preset formats and Web MIDI protocol are
+retained. The existing flash-save caution above still applies.
+
 ## Choose Your Firmware
 
 | Firmware | Use it for |
