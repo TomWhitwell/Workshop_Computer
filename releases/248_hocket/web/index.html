@@ -564,7 +564,7 @@ function attach() {
     helloTimer = setInterval(() => {
       if (info) { clearInterval(helloTimer); return; }
       if (++tries <= 6) send(0x01);
-      else { clearInterval(helloTimer); setMsg("No reply from the card. Check it is running Hocket (v0.4 or later), and that the right ports are chosen. Unplugging and replugging the USB cable can help.", true); }
+      else { clearInterval(helloTimer); setMsg("No reply from the card. Check it is running Hocket (v0.3 or later), and that the right ports are chosen. Unplugging and replugging the USB cable can help.", true); }
     }, 700);
   }
   else { setConn(false, "Card not found"); setMsg("Couldn't find the card's MIDI port. Is it plugged in? You can also pick the ports by hand.", true); }

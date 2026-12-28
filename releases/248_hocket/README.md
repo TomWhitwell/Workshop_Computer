@@ -34,7 +34,7 @@ hocket in step with a looping sequence.
 
 **Reading the LEDs:** presets 1–6 are one LED lit (LED 1 … LED 6); presets 7–12 are all lit
 except one (not 1 … not 6). At power-on the LEDs show the active preset, then the firmware
-version in binary (v0.2 = LED 2). **While playing:** LEDs 1–4 light while Voices I–IV are
+version in binary (v0.3 = LEDs 1 and 2). **While playing:** LEDs 1–4 light while Voices I–IV are
 sounding; LED 5 flashes for each incoming note; LED 6 stays on while a clock is coming in.
 X and Y aren't used.
 
