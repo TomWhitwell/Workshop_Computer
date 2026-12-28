@@ -14,7 +14,25 @@ rhythmic/noisy exciter, especially while sweeping Main pitch.
 Patch either audio output, grab the knobs, and
 hit the switch or a pulse input when you want the siren to shout.
 
+## Choose a version
+
+Both versions include their full source code and build files. Flash one UF2
+at a time; either version can be replaced by flashing the other.
+
+| Version | Firmware | Source | Behavior |
+| --- | --- | --- | --- |
+| Original PT2399-style delay (default) | [DubWarning.uf2](UF2/DubWarning.uf2) | [main.cpp](main.cpp) | Dark, smeared repeats with feedback below unity. In Z Middle, Pulse In 1 starts a fixed fading burst, regardless of gate length. |
+| Optional self-oscillating dub delay | [DubWarningSelfOscillation.uf2](UF2/DubWarningSelfOscillation.uf2) | [self_oscillation/main.cpp](self_oscillation/main.cpp) | Y's top range allows self-oscillation, with smooth time sweeps, soft saturation and clearer, bass-filtered repeats. In Z Middle, Pulse In 1 holds the siren open while the gate is high, then releases over about half a second. |
+
+The optional version has passed user-reported hardware testing on a single
+device. Its [version notes](self_oscillation/README.md) explain the delay,
+gate behavior, build instructions and software checks. X remains the siren
+sweep control in both versions; Y controls the delay.
+
 ## Controls
+
+The tables below describe the original version. The optional version shares
+these connections and controls, with the Y and Pulse In 1 differences above.
 
 | Control | Function |
 | --- | --- |
@@ -60,8 +78,8 @@ hit the switch or a pulse input when you want the siren to shout.
 
 ## Test
 
-Use `UF2/DubWarning.uf2` for hardware testing. The full input
-and output test checklist is in `TEST_PROCESS.md`.
+Choose either firmware above. The shared hardware checklist and
+version-specific checks are in [TEST_PROCESS.md](TEST_PROCESS.md).
 
 ## Development notes
 
@@ -88,6 +106,13 @@ The dev container will configure CMake, build the firmware, and stage the UF2 in
 ### Beta testing
 
 Passed hardware testing on a single device.
+
+### Optional self-oscillating version
+
+Added a second firmware choice with its own source in `self_oscillation/`.
+It adds gate-following Pulse In 1, feedback up to 112.5%, smooth delay-time
+sweeps, soft saturation, DC/bass removal, and a brighter echo return. The
+original firmware and source remain available unchanged.
 
 ## Credits
 
