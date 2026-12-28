@@ -566,6 +566,7 @@ void     mlr_pattern_play_start(int pat);
 void     mlr_pattern_play_stop(int pat);
 void     mlr_pattern_clear(int pat);
 void     mlr_pattern_tick(uint32_t now_ms);         /* call at pattern playback tick rate */
+void     mlr_recall_deselect(void);  /* state changed: the active recall no longer applies */
 void     mlr_recall_check_active_match(void);       /* dim active recall if restored playheads drift */
 
 #define MLR_PLAYBACK_SOURCE_NONE    0

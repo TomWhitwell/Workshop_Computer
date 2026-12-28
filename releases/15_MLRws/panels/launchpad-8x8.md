@@ -202,6 +202,8 @@ Recalls are vertical in column 0:
   pink.
 - Tap a **saved** recall to jump to that state. It turns white while active.
 - Tap the **active** recall to return to the state before the recall.
+- Any change turns it pink again, whether you make it, a playing pattern makes
+  it, or a playhead moves on to another column. The next tap then recalls it again.
 - `ALT + recall` clears it.
 
 The six track columns show live state in each track's column: green for

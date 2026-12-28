@@ -886,6 +886,15 @@ public:
 		}
 		master_knob_last_raw_ = knob_main_raw;
 
+		/* Turning the knob is a manual change too, but ADC noise isn't. */
+		if (mlr_recall_active < 0) {
+			recall_knob_ref_ = knob_main_raw;
+		} else if (!master_knob_takeover_armed_) {
+			int moved = knob_main_raw - recall_knob_ref_;
+			if (moved > KNOB_HARD_TAKEOVER_THRESHOLD || moved < -KNOB_HARD_TAKEOVER_THRESHOLD)
+				mlr_recall_deselect();
+		}
+
 		uint8_t master_level = (uint8_t)(mlr_master_level_raw >> 4);
 		int16_t mix_r;
 		int16_t mix = mlr_play_mix_dual(&mix_r);
@@ -1112,6 +1121,7 @@ private:
 	uint32_t   rec_auto_stop_samples_ = MLR_MAX_SAMPLES; /* overwrite records stop at previous length */
 	int        master_knob_arm_raw_ = -1;
 	int        master_knob_last_raw_ = -1;
+	int        recall_knob_ref_ = 0;  /* Main knob position when the active recall was selected */
 	bool       master_knob_takeover_armed_ = false;
 	uint32_t   rec_start_lockout_samples_ = 0;
 	bool       cv_attack_switch_down_prev_ = false;
@@ -3660,10 +3670,11 @@ private:
 		}
 	}
 
-	void handle_pattern_key(int p)
+	__attribute__((noinline, optimize("Os"))) void __not_in_flash("handle_pattern_key") handle_pattern_key(int p)
 	{
 		if (p < 0 || p >= MLR_NUM_PATTERNS) return;
 		bool alt_held = delete_action_held();
+		bool was_playing = mlr_patterns[p].state == MLR_PAT_PLAYING;
 		if (alt_held) {
 			mlr_pattern_rec_stop(p);
 			mlr_pattern_play_stop(p);
@@ -3689,6 +3700,8 @@ private:
 		} else if (mlr_patterns[p].state == MLR_PAT_STOPPED) {
 			mlr_pattern_play_start(p);
 		}
+		if ((mlr_patterns[p].state == MLR_PAT_PLAYING) != was_playing)
+			mlr_recall_deselect();
 	}
 
 	void handle_recall_key(int r)

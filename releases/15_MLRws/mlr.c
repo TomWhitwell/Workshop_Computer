@@ -2467,6 +2467,51 @@ void __not_in_flash_func(mlr_pattern_clear)(int pat)
 	p->loop_len_ms = 0;
 }
 
+static const mlr_event_t *recall_apply_events;  /* recall being applied, NULL if none */
+
+/* Hash of what a recall or a manual change can set, to spot pattern events
+ * that really change something. */
+static uint32_t __attribute__((noinline, optimize("Os"))) __not_in_flash_func(state_signature)(void)
+{
+	uint32_t h = mlr_master_level_raw;
+#define SIG(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
+	for (int t = 0; t < MLR_NUM_TRACKS; t++) {
+		const mlr_track_t *tr = &mlr_tracks[t];
+		SIG((tr->playing && !tr->stop_pending) || tr->seek_start_pending);  /* playing or about to */
+		SIG(tr->seek_reverse_pending ? tr->seek_reverse_target : tr->reverse);
+		SIG(tr->speed_shift);
+		SIG(tr->volume_slot);
+		SIG(tr->pan);
+		SIG(tr->lpf_slot);
+		SIG(tr->recorded_channel);
+		SIG(tr->loop_active ? (tr->loop_col_start << 4) | tr->loop_col_end : -1);
+	}
+	for (int p = 0; p < MLR_NUM_PATTERNS; p++)
+		SIG(mlr_patterns[p].state == MLR_PAT_PLAYING);
+#undef SIG
+	return h;
+}
+
+/* Replay one pattern event. Like a manual change, one that changes something
+ * deselects the active recall; a cut that lands where the track already is
+ * doesn't count. */
+static void __attribute__((noinline, optimize("Os"))) __not_in_flash_func(pattern_event_exec)(const mlr_event_t *e)
+{
+	bool cut = e->type == MLR_EVT_CUT || e->type == MLR_EVT_GROUP_CUT || e->type == MLR_EVT_START;
+	bool moved = cut && e->track < MLR_NUM_TRACKS && mlr_tracks[e->track].has_content &&
+		mlr_get_column(e->track) != e->param_a;
+	/* nothing to deselect: skip the hashing, which costs a few us */
+	bool check = mlr_recall_active >= 0 || recall_apply_events != NULL;
+	uint32_t before = check ? state_signature() : 0;
+
+	mlr_event_playback_source = MLR_PLAYBACK_SOURCE_PATTERN;
+	event_exec(e);
+	mlr_event_playback_source = MLR_PLAYBACK_SOURCE_NONE;
+
+	if (check && (moved || state_signature() != before))
+		mlr_recall_deselect();
+}
+
 void __not_in_flash_func(mlr_pattern_tick)(uint32_t now_ms)
 {
 	enum { PATTERN_EVENTS_PER_TICK = 1 };
@@ -2494,9 +2539,7 @@ void __not_in_flash_func(mlr_pattern_tick)(uint32_t now_ms)
 		/* Fire at most one event per pattern scan to bound same-sample bursts. */
 		if (pat->play_idx < pat->count &&
 		    pat->events[pat->play_idx].timestamp_ms <= elapsed) {
-			mlr_event_playback_source = MLR_PLAYBACK_SOURCE_PATTERN;
-			event_exec(&pat->events[pat->play_idx]);
-			mlr_event_playback_source = MLR_PLAYBACK_SOURCE_NONE;
+			pattern_event_exec(&pat->events[pat->play_idx]);
 			pat->play_idx++;
 			pat->event_flash = 1;  /* flash for 1 LED update (~50ms) */
 			events_left--;
@@ -2514,7 +2557,6 @@ void __not_in_flash_func(mlr_pattern_tick)(uint32_t now_ms)
 
 /* Undo buffer — stores pre-recall state */
 static mlr_recall_t recall_undo;
-static const mlr_event_t *recall_apply_events;
 static uint16_t recall_apply_count;
 static uint16_t recall_apply_idx;
 static int8_t recall_apply_active_after;
@@ -2945,6 +2987,14 @@ void __not_in_flash_func(mlr_recall_check_active_match)(void)
 			return;
 		}
 	}
+}
+
+/** Playback moved away from the active recall (or the one being applied), so
+ *  its key should recall it again rather than undo it. */
+void __not_in_flash_func(mlr_recall_deselect)(void)
+{
+	mlr_recall_active = -1;
+	recall_apply_active_after = -1;
 }
 
 void mlr_recall_clear(int slot)

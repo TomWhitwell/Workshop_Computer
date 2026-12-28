@@ -18,8 +18,9 @@ If you do not have a monome grid, a **Novation Launchpad** (Mini MK3, X, Pro MK3
 
 - **Novation Launchpad support.** Plug a Launchpad Mini MK3, X, Pro MK3 or MK2 straight into the front USB-C port and MLRws sets it up and drives it over USB MIDI. No norns or gridproxy in between. The X, Pro MK3 and MK2 follow Novation's documentation but have not been tried on real hardware yet, so please report how they behave.
 - Launchpads have their own colour **8x8** layout with TRACK, CUT and RECALLS pages. See the [Launchpad guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md).
-- Monome-style grids of any size, including 8x8, work exactly as they did in 1.2.2.
+- Monome-style grids of any size, including 8x8, work as they did in 1.2.2, apart from the fixes below.
 - Fixed loops that could start clicking after repeating for a while at 1.5x, 2x or 4x speed.
+- Fixed recalls staying lit after a pattern, the Main knob or a pattern key changed something. The next press now recalls again instead of undoing. This applies to every grid.
 
 Thanks to **@jandevires71** for the Launchpad support.
 

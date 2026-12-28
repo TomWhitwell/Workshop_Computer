@@ -108,6 +108,11 @@ state.
 
 Recall are controlled by using the second group of 4 dim LEDs to the right of the pattern looper in the top row. Touch an empty recall slot to capture the current configuration as a recall. Recall a captured recall from any other grid state by touching the corresponding recall key. Note that when you are in a grid state that does not correspond to any recorded recall and you switch to a recall with the recall keys, pressing the same recall key will switch you back to your previous state without having to capture that state- so you can easily have momentary switches to recalls without losing progress.
 
+The recall stays lit until something changes: a key you press, the Main knob, a
+pattern starting or stopping, a change made by a playing pattern, or a playhead
+moving on to another column. After that, pressing it recalls it again instead
+of switching back.
+
 Recalls are themselves recorded into patterns, so you can build a pattern
 that triggers different recalls at different times.
 
