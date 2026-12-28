@@ -21,11 +21,11 @@ summary: "Shape two phase-distortion oscillators with separate amplitude, phase-
   pickup."
 Language: C++ (Pico SDK + ComputerCard)
 Creator: Adrian Vos
-Version: "Gnarly protocol v11 stable"
+Version: "Gnarly protocol v11 (ComputerCard 0.4.0)"
 Status: Released
 License: MIT
 date-created: 2026-07-22
-date-updated: 2026-10-25
+date-updated: 2026-12-28
 Editor: web
 demo-link: https://www.youtube.com/watch?v=OwlnbzgJ3Lg
 uf2:
@@ -48,7 +48,7 @@ panel:
     - id: AudioIn1
       name: Pitch CV
       type: audio
-      description: 1V/oct pitch modulation in synth mode.
+      description: 1V/oct pitch modulation in synth mode; uses ComputerCard input calibration when available.
     - id: CVIn1
       name: PD CV
       type: cv
@@ -163,6 +163,10 @@ controls:
 
 host:
   notes: >-
+    Standard Gnarly and 8mu use ComputerCard 0.4.0 and its calibrated Audio In 1
+    pitch reading, with approximate defaults when input calibration is unavailable.
+    Existing knob scaling, preset formats and Web MIDI protocol are retained.
+
     Potential flash-save risk: both processor cores are not explicitly coordinated
     during flash writes. A save may hang or fail, and an interrupted write could
     leave settings or multiple custom slots unreadable. This is a code-level concern,
