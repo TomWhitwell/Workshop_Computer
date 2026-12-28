@@ -1,0 +1,129 @@
+draft: false
+Name: Hocket
+short-description: Shares a V/oct melody out among four voices — runs, random runs, length patterns or written-out patterns — 12 presets set up in a web editor
+summary: |
+  Hocket takes a melody on CV In 1 (with its gate or clock on Pulse In 1) and
+  shares its notes out among four voices, so the line is passed from voice to
+  voice as in a medieval hocket. Each voice holds its pitch while the others play.
+
+    RUNS     Each voice takes a run of notes: a fixed length (1-16), a random
+             length between limits, or a repeating pattern of lengths. The voices
+             take turns in an order you set: in order, back and forth, random
+             (never twice running, or free), or shuffled each round.
+    PATTERN  Up to 32 entries written out note by note: a voice, a rest or tutti.
+
+  Gates can follow the input, run legato, or sustain until each voice's next turn.
+  Random presets can repeat the same sequence every Play. Pulse In 2 restarts the
+  hocket. All settings live in 12 presets, edited in the web editor (Chrome or
+  Edge, over USB MIDI) and stored on the card; the editor also writes out a live
+  score and saves it as MIDI.
+Language: C++ (ComputerCard)
+Creator: James Saunders
+Version: 0.3.0
+Status: WIP
+License: MIT
+Editor: web
+date-created: 2026-11-15
+date-updated: 2026-11-15
+contact:
+  website: https://www.james-saunders.com
+tags:
+  - hocket
+  - sequencer
+  - cv
+  - medieval
+  - multi-mode
+
+panel:
+  inputs:
+    - id: CVIn1
+      name: Pitch In
+      type: cv
+      description: "V/oct melody, quantised to semitones. Calibrate once: patch CV Out 1 -> CV In 1, hold Z Down and power on."
+    - id: PulseIn1
+      name: Gate / Clock In
+      type: pulse
+      description: Each pulse is a note (Clock), or each key including legato keys (Keyboard gate). Unpatched, the card plays one note per beat at the internal tempo.
+    - id: PulseIn2
+      name: Restart
+      type: pulse
+      description: Starts the hocket again from the top of its order or pattern.
+  outputs:
+    - id: CVOut1
+      name: Voice I pitch
+      type: cv
+    - id: CVOut2
+      name: Voice II pitch
+      type: cv
+    - id: PulseOut1
+      name: Voice I gate / every-note trigger
+      type: pulse
+    - id: PulseOut2
+      name: Voice II gate / change-of-voice trigger
+      type: pulse
+    - id: AudioOut1
+      name: Voice III (synth, or pitch CV)
+      type: audio
+    - id: AudioOut2
+      name: Voice IV (synth, or pitch CV)
+      type: audio
+
+controls:
+  switch:
+    up:
+      name: Play
+      description: Shares the incoming notes out among the voices, using the active preset.
+    middle:
+      name: Stop
+      description: LEDs show the active preset.
+    down:
+      name: Choose preset (only while stopped)
+      description: >-
+        Hold and turn Main to choose preset 1-12, shown on the LEDs; release to
+        keep it. Main does nothing until it is turned. Z held Down at power-on
+        calibrates CV In 1.
+
+  knobs:
+    - when: { z: up }
+      main: { name: Unused }
+      x: { name: Unused }
+      y: { name: Unused }
+    - when: { z: middle }
+      main: { name: Unused }
+      x: { name: Unused }
+      y: { name: Unused }
+    - when: { z: down }
+      main:
+        name: Preset
+        description: Presets 1-12, set up in the web editor. LED 1-6 alone = presets 1-6; all lit except LED 1-6 = presets 7-12.
+      x: { name: Unused }
+      y: { name: Unused }
+
+  leds:
+    - when: { z: up }
+      display: list
+      items:
+        - { id: LED0, name: Voice I, description: On while Voice I is sounding }
+        - { id: LED1, name: Voice II, description: On while Voice II is sounding }
+        - { id: LED2, name: Voice III, description: On while Voice III is sounding }
+        - { id: LED3, name: Voice IV, description: On while Voice IV is sounding }
+        - { id: LED4, name: Input Note, description: Flashes on each incoming note }
+        - { id: LED5, name: Clock Present, description: On while a clock is coming in }
+    - when: { z: middle }
+      display: list
+      items:
+        - { id: LED0, name: Preset 1 / 7, description: Alone = preset 1; off with all others on = preset 7 }
+        - { id: LED1, name: Preset 2 / 8, description: Alone = preset 2; off with all others on = preset 8 }
+        - { id: LED2, name: Preset 3 / 9, description: Alone = preset 3; off with all others on = preset 9 }
+        - { id: LED3, name: Preset 4 / 10, description: Alone = preset 4; off with all others on = preset 10 }
+        - { id: LED4, name: Preset 5 / 11, description: Alone = preset 5; off with all others on = preset 11 }
+        - { id: LED5, name: Preset 6 / 12, description: Alone = preset 6; off with all others on = preset 12 }
+    - when: { z: down }
+      display: list
+      items:
+        - { id: LED0, name: Preset 1 / 7, description: Alone = preset 1; off with all others on = preset 7 }
+        - { id: LED1, name: Preset 2 / 8, description: Alone = preset 2; off with all others on = preset 8 }
+        - { id: LED2, name: Preset 3 / 9, description: Alone = preset 3; off with all others on = preset 9 }
+        - { id: LED3, name: Preset 4 / 10, description: Alone = preset 4; off with all others on = preset 10 }
+        - { id: LED4, name: Preset 5 / 11, description: Alone = preset 5; off with all others on = preset 11 }
+        - { id: LED5, name: Preset 6 / 12, description: Alone = preset 6; off with all others on = preset 12 }
