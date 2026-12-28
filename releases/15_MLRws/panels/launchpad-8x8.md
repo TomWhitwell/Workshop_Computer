@@ -2,7 +2,8 @@
 
 This guide describes the dedicated 8×8 interface built for MLRws on the
 **Novation Launchpad Mini MK3**. The Launchpad X, Pro MK3 and MK2 use the same
-layout. It is separate from the main MLRws
+layout. Other Launchpads, including the Mini MK1 and Mini MK2, aren't supported.
+This guide is separate from the main MLRws
 documentation and covers only the compact layout, its colours and its
 gestures. It is used only when a Launchpad is connected: monome-style grids of
 any size, including 8×8, keep the layout in the [grid docs](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid.md).
