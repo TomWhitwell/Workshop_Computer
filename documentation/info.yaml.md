@@ -293,7 +293,7 @@ Every card must include **`Name`** — the site index and detail page title come
 ## Automation
 
 - **`pages.yml`** — synchronizes curation, runs `tools/sitegen`, and deploys `site/` (including copied `web/` folders).
-- **`sync-curation.yml`** — after changes land on `main`, synchronizes `tools/sitegen/src/curation/flairs.yml` and commits any update.
+- **`sync-curation.yml`** — after changes land on `main`, synchronizes `tools/sitegen/src/curation/flairs.yml` and commits any update. On forks it runs only when started by hand, so it never adds commits to a PR opened from a fork's `main`.
 - **`npm run metadata-values -- report`** — maintainer tool: writes `metadata-values.yml` listing every `tags`, `Language` and `Status` value with similar spellings grouped. Edit the right-hand values, preview with `npm run metadata-values -- apply --dry-run`, then run `apply` to rename them across all `releases/*/info.yaml`.
 
 **Future:** per-card `npm` builds in CI before copying `dist/` to Pages; commit built assets and set `Editor: dist` (or whatever your output folder is) until then.

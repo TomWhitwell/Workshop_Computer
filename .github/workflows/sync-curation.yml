@@ -16,6 +16,9 @@ permissions:
 
 jobs:
   sync-metadata:
+    # On a fork, a push to main may belong to an open PR from that branch, and
+    # the commit below would end up in it. Forks can still run this by hand.
+    if: github.repository == 'TomWhitwell/Workshop_Computer' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
