@@ -55,7 +55,8 @@ extern "C" {
  * HOST (monome grid)
  *--------------------------------------------------------------------*/
 
-#define CFG_TUH_ENUMERATION_BUFSIZE 256
+/* The Launchpad exposes a large composite descriptor with two MIDI ports. */
+#define CFG_TUH_ENUMERATION_BUFSIZE 1024
 
 /* Enable USB hub support (monome may be behind a hub) */
 #define CFG_TUH_HUB                1
@@ -66,10 +67,16 @@ extern "C" {
 /* FTDI serial host — covers older grids with FT232R/FT230X chips */
 #define CFG_TUH_CDC_FTDI           1
 
-/* We don't need these class drivers */
+/* We don't need these built-in class drivers.  The MIDI host driver is the
+ * rppicomidi application driver in usb_midi_host.c, not CFG_TUH_MIDI. */
 #define CFG_TUH_HID                0
 #define CFG_TUH_MSC                0
 #define CFG_TUH_VENDOR             0
+
+/* usb_midi_host defaults; LaunchpadGrid::init() overrides these at boot. */
+#define CFG_TUH_MIDI_RX_BUFSIZE    64
+#define CFG_TUH_MIDI_TX_BUFSIZE    256
+#define CFG_MIDI_HOST_DEVSTRINGS   0
 
 /* Max devices (hub can expose up to 4 ports) */
 #define CFG_TUH_DEVICE_MAX         (CFG_TUH_HUB ? 4 : 1)

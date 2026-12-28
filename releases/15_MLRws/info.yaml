@@ -1,9 +1,9 @@
 draft: false
 Name: MLRws
-short-description: "A remix of monome's classic MLR sample cutting platform (grid controller encouraged but optional)."
+short-description: "A remix of monome's classic MLR sample cutting platform (monome grid or Novation Launchpad encouraged but optional)."
 Language: C++ (Pico SDK + ComputerCard)
 Creator: Dune Desormeaux
-Version: 1.2.2
+Version: 1.2.3
 Status: Released
 License: GPL-3.0
 date-created: 2026-05-26
@@ -16,19 +16,22 @@ tags:
   - looper
   - performance
   - usb-host
+  - midi-host
   - grid
+  - launchpad
   - stereo
   - filter
 
 uf2:
-  - path: UF2/MLRws.1.2.2.uf2
-    name: MLRws 1.2.2
+  - path: UF2/MLRws.1.2.3.uf2
+    name: MLRws 1.2.3
 
 summary: |
-  MLRws is a six-track sample-cutting instrument with grid and gridless workflows. It supports on-card
-  sample storage, recording/playback, and USB grid interaction. In gridless mode, Main/X/Y plus switch
-  manage track selection, level/speed/start-position/radiate behavior, while pulse/CV I/O provides
-  reset/clocking and CV envelope/pitch triggers.
+  MLRws is a six-track sample-cutting instrument with grid, Launchpad, and gridless workflows. It supports
+  on-card sample storage, recording/playback, and USB host interaction with a monome grid or a Novation
+  Launchpad (Mini MK3, X, Pro MK3 or MK2). In gridless mode, Main/X/Y plus switch manage track selection,
+  level/speed/start-position/radiate behavior, while pulse/CV I/O provides reset/clocking and CV
+  envelope/pitch triggers.
 
 # Custom panels (see panels/manifest.yaml), one tab per doc. Every row is tagged
 # with the tab it belongs to, so the sample manager and grid API tabs show a
@@ -214,6 +217,9 @@ host:
     - name: monome grid (USB host)
       role: controller
       description: A grid plugged straight into the USB-C port at power-on.
+    - name: Novation Launchpad (USB host)
+      role: controller
+      description: "A Launchpad Mini MK3, X, Pro MK3 or MK2 plugged straight into the USB-C port at power-on; MLRws sets it up and uses the compact 8x8 layout."
     - name: Grid proxy (USB device workflow)
       role: controller
       description: A norns running gridproxy passes its grid through.
