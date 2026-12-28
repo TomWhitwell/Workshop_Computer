@@ -12,6 +12,13 @@ MLRws is my own six-track, grid-optional spin on MLR that works within the const
 
 - USB Serial host-mode communication with a monome or DIY grid device via the monome mext [serial protocol](https://monome.org/docs/serialosc/serial.txt). You plug a grid right into the front of the computer. I'm hoping that the code for this problems can be leveraged to create more cards that have grid interfaces. [There is a detailed monome device protocol api doc here for those interested](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid-api.md)
 
+## What's new in 1.2.2
+
+- 40h grids (such as the 2007 40h kits) now work. They are identified on the first key press.
+- On grids without variable brightness (40h and series), the master volume row and the REC page mixer now light their full length instead of losing the quiet end.
+
+Thanks to **@jonnymarvellous** for both of these.
+
 ## What's new in 1.2.1
 
 - Tracks are stored at 24 kHz, which doubles the maximum time per track. The first time you boot 1.2.1, samples from earlier versions are converted automatically (the LEDs show progress). This is one-way, so don't go back to 1.1.x afterwards or your samples will play at the wrong speed.
