@@ -1,0 +1,76 @@
+draft: false
+Name: Hocket
+short-description: Shares a V/oct melody out among four voices — runs, random runs, length patterns or written-out patterns — 12 presets set up in a web editor
+summary: |
+  Hocket takes a melody on CV In 1 (with its gate or clock on Pulse In 1) and
+  shares its notes out among four voices, so the line is passed from voice to
+  voice as in a medieval hocket. Each voice holds its pitch while the others play.
+
+    RUNS     Each voice takes a run of notes: a fixed length (1-16), a random
+             length between limits, or a repeating pattern of lengths. The voices
+             take turns in an order you set: in order, back and forth, random
+             (never twice running, or free), or shuffled each round.
+    PATTERN  Up to 32 entries written out note by note: a voice, a rest or tutti.
+
+  Gates can follow the input, run legato, or sustain until each voice's next turn.
+  Random presets can repeat the same sequence every Play. Pulse In 2 restarts the
+  hocket. All settings live in 12 presets, edited in the web editor (Chrome or
+  Edge, over USB MIDI) and stored on the card; the editor also writes out a live
+  score and saves it as MIDI.
+Language: C++ (ComputerCard)
+Creator: James Saunders
+Version: 0.2.0
+Status: WIP
+License: MIT
+Editor: web
+date-created: 2026-11-15
+date-updated: 2026-11-15
+contact:
+  website: https://www.james-saunders.com
+tags:
+  - hocket
+  - sequencer
+  - cv
+  - medieval
+  - multi-mode
+
+panel:
+  inputs:
+    - id: CVIn1
+      name: Pitch In
+      type: cv
+      description: "V/oct melody, quantised to semitones. Calibrate once: patch CV Out 1 -> CV In 1, hold Z Down and power on."
+    - id: PulseIn1
+      name: Gate / Clock In
+      type: pulse
+      description: Each pulse is a note (Clock), or each key including legato keys (Keyboard gate). Unpatched, the card plays one note per beat at the internal tempo.
+    - id: PulseIn2
+      name: Restart
+      type: pulse
+      description: Starts the hocket again from the top of its order or pattern.
+  outputs:
+    - id: CVOut1
+      name: Voice I pitch
+      type: cv
+    - id: CVOut2
+      name: Voice II pitch
+      type: cv
+    - id: PulseOut1
+      name: Voice I gate / every-note trigger
+      type: pulse
+    - id: PulseOut2
+      name: Voice II gate / change-of-voice trigger
+      type: pulse
+    - id: AudioOut1
+      name: Voice III (synth, or pitch CV)
+      type: audio
+    - id: AudioOut2
+      name: Voice IV (synth, or pitch CV)
+      type: audio
+  controls:
+    - id: Z
+      name: Play / Stop / Preset
+      description: Up plays, Middle stops, hold Down and turn Main (stopped) to choose preset 1-12.
+    - id: Main
+      name: Preset
+      description: With Z held down, chooses the preset.

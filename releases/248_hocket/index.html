@@ -1,0 +1,1294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hocket Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.3/build/cjs/vexflow.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IM+Fell+English+SC&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<style>
+/* An illuminated folio, after the Canon editor: vellum, iron-gall ink, vermilion rubrics, lapis and gold. */
+:root {
+  --vellum: #ece0c3; --vellum-deep: #e0d0aa; --leaf: #f4ead2; --ink: #2a1b10; --ink-soft: #5e4a35; --faint: #a8916b;
+  --rubric: #a3271a; --rubric-ink: #fbf1dc; --lapis: #22377a; --lapis-ink: #f3e3b4; --gold: #b08328; --gold-hi: #e2c071;
+  --wash: rgba(176, 131, 40, .13); --seal-off: #cdbb92; --seal-on: #b3261a; --field: rgba(255, 250, 236, .55);
+  --shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 2px 10px rgba(80, 50, 15, .12);
+  --grain-a: .10; --vignette: rgba(110, 70, 25, .28);
+  --blackletter: "UnifrakturMaguntia", "Old English Text MT", "Luminari", fantasy;
+  --caps: "IM Fell English SC", "EB Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --text: "EB Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vellum: #18110b; --vellum-deep: #110c07; --leaf: #241a11; --ink: #ecdcb6; --ink-soft: #bba680; --faint: #7c6a4c;
+    --rubric: #cf5038; --rubric-ink: #1b0f08; --lapis: #4560b0; --lapis-ink: #f6e7bd; --gold: #d2a24a; --gold-hi: #f0d488;
+    --wash: rgba(210, 162, 74, .12); --seal-off: #4a3c2a; --seal-on: #ff6a4d; --field: rgba(0, 0, 0, .25);
+    --shadow: 0 0 0 1px rgba(0,0,0,.4), 0 6px 24px rgba(0,0,0,.5); --grain-a: .16; --vignette: rgba(0, 0, 0, .65);
+  }
+}
+:root[data-theme="dark"] {
+  --vellum: #18110b; --vellum-deep: #110c07; --leaf: #241a11; --ink: #ecdcb6; --ink-soft: #bba680; --faint: #7c6a4c;
+  --rubric: #cf5038; --rubric-ink: #1b0f08; --lapis: #4560b0; --lapis-ink: #f6e7bd; --gold: #d2a24a; --gold-hi: #f0d488;
+  --wash: rgba(210, 162, 74, .12); --seal-off: #4a3c2a; --seal-on: #ff6a4d; --field: rgba(0, 0, 0, .25);
+  --shadow: 0 0 0 1px rgba(0,0,0,.4), 0 6px 24px rgba(0,0,0,.5); --grain-a: .16; --vignette: rgba(0, 0, 0, .65);
+}
+* { box-sizing: border-box; }
+html { background: var(--vellum-deep); }
+body { margin: 0; color: var(--ink); font: 17px/1.5 var(--text); min-height: 100vh;
+  background-color: var(--vellum);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .14 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 50%, var(--vignette) 100%); }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: var(--grain-a);
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(90, 60, 20, .25) 3px 4px); mix-blend-mode: multiply; }
+.wrap { position: relative; z-index: 1; max-width: 1060px; margin: 0 auto; padding: 28px 16px 40px; }
+
+/* ---- title page ---- */
+header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px; margin-bottom: 6px; }
+h1 { margin: 0; font: 400 52px/1 var(--blackletter); color: var(--ink); letter-spacing: .01em; display: flex; align-items: flex-end; gap: 4px; }
+h1 .initial { display: inline-grid; place-items: center; width: 64px; height: 64px; margin-right: 2px;
+  font: 400 54px/1 var(--blackletter); color: var(--gold-hi); background: var(--lapis);
+  border: 2px solid var(--gold); box-shadow: 0 0 0 3px var(--leaf), 0 0 0 4px var(--gold), inset 0 0 12px rgba(0,0,0,.35);
+  text-shadow: 0 1px 0 rgba(0,0,0,.5); background-image: radial-gradient(circle at 30% 25%, rgba(255,255,255,.18), transparent 60%),
+    repeating-linear-gradient(45deg, transparent 0 6px, rgba(255,255,255,.06) 6px 7px); }
+h1 small { display: block; font: 400 15px/1.3 var(--caps); color: var(--rubric); letter-spacing: .08em; margin: 6px 0 8px 2px; }
+.status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px; font: 14px/1.4 var(--caps); letter-spacing: .03em;
+  background: var(--field); border: 1px solid var(--faint); border-radius: 2px; white-space: nowrap; color: var(--ink-soft); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--seal-off); box-shadow: inset 0 -1px 1px rgba(0,0,0,.3); }
+.dot.ok { background: var(--gold); } .dot.warn { background: var(--rubric); } .dot.play { background: var(--seal-on); box-shadow: 0 0 6px var(--seal-on); }
+.save.ok { color: var(--ink-soft); } .save.wait { color: var(--rubric); }
+.ornament { text-align: center; color: var(--rubric); font: 20px/1 var(--text); letter-spacing: .6em; margin: 10px 0 18px; display: flex; align-items: center; gap: 14px; }
+.ornament::before, .ornament::after { content: ""; flex: 1; height: 0; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); padding-top: 2px; opacity: .8; }
+
+/* ---- controls ---- */
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; font: 15px/1.3 var(--caps); letter-spacing: .04em; color: var(--ink);
+  border: 1px solid var(--ink-soft); background: var(--field); border-radius: 2px; padding: 7px 16px; }
+button:hover:not(:disabled) { background: var(--wash); border-color: var(--gold); }
+button.primary { background: var(--rubric); color: var(--rubric-ink); border: 1px solid var(--gold); font-size: 16px;
+  box-shadow: 0 0 0 2px var(--leaf), 0 0 0 3px var(--rubric); }
+button.primary:hover:not(:disabled) { background: var(--rubric); filter: brightness(1.08); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+select, input[type=number], input[type=text] { background: transparent; border: 0; border-bottom: 1px solid var(--ink-soft);
+  border-radius: 0; padding: 3px 4px; font-size: 17px; color: var(--ink); }
+select { padding-right: 2px; cursor: pointer; }
+select option { background: var(--leaf); color: var(--ink); }
+input[type=number] { width: 78px; }
+input[type=checkbox], input[type=radio] { accent-color: var(--rubric); width: 16px; height: 16px; }
+.msg { color: var(--ink-soft); font-style: italic; font-size: 15px; }
+.msg.err { color: var(--rubric); font-style: normal; }
+
+/* ---- folios ---- */
+.panel { position: relative; background: var(--leaf); border: 1px solid var(--gold); border-radius: 1px; padding: 18px 20px;
+  box-shadow: var(--shadow); outline: 1px solid var(--faint); outline-offset: 4px; margin: 5px; }
+.panel::before, .panel::after { content: "✠"; position: absolute; font-size: 12px; line-height: 1; color: var(--rubric);
+  background: var(--leaf); padding: 0 3px; }
+.panel::before { top: -9px; left: 10px; } .panel::after { bottom: -9px; right: 10px; }
+.connect { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+.connect .ports { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--ink-soft); font: 14px var(--caps); }
+.connect select { max-width: 220px; font-family: var(--text); }
+
+/* ---- the twelve ---- */
+.slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0 5px 20px; }
+@media (max-width: 720px) { .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.slot { text-align: left; padding: 8px 10px 7px; border-radius: 1px; display: grid; grid-template-columns: auto 1fr; gap: 0 9px; align-items: center;
+  min-width: 0; background: var(--leaf); border: 1px solid var(--faint); font-family: var(--text); letter-spacing: 0; box-shadow: var(--shadow); }
+.slot .num { grid-row: span 2; min-width: 36px; text-align: center; font: 400 22px/1 var(--caps); color: var(--rubric); letter-spacing: .02em; }
+.slot .nm { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.slot .md { font: 12px/1.3 var(--caps); color: var(--ink-soft); letter-spacing: .06em; display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.slot.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 0 3px var(--leaf), 0 0 0 4px var(--rubric); }
+.slot.active { background: var(--lapis); border-color: var(--gold); }
+.slot.active .num { color: var(--gold-hi); }
+.slot.active .nm { color: var(--lapis-ink); }
+.slot.active .md { color: var(--gold-hi); }
+.leds { display: inline-grid; grid-template-columns: repeat(2, 6px); gap: 2px; }
+.leds i { width: 6px; height: 6px; border-radius: 50%; background: var(--seal-off); }
+.leds i.on { background: var(--seal-on); box-shadow: 0 0 3px var(--seal-on); }
+.slot.active .leds i:not(.on) { background: rgba(255,255,255,.18); }
+.leds.big { grid-template-columns: repeat(2, 12px); gap: 5px; padding: 7px; border-radius: 1px; background: var(--field); border: 1px solid var(--gold); }
+.leds.big i { width: 12px; height: 12px; }
+
+/* ---- the open folio ---- */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
+@media (max-width: 880px) { .editor { grid-template-columns: minmax(0, 1fr); } }
+.edhead { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--gold); }
+.edhead h2 { margin: 0; font: 400 32px/1 var(--blackletter); color: var(--ink); }
+.edhead h2 .rn { font: 400 30px/1 var(--caps); color: var(--rubric); margin-left: 8px; }
+.edhead h2 .ar { font: 14px var(--caps); color: var(--ink-soft); margin-left: 6px; letter-spacing: .05em; }
+.edhead label { font: 15px var(--caps); color: var(--ink-soft); }
+.edhead .name { width: 170px; font-family: var(--text); font-style: italic; }
+.edhead .spacer { flex: 1; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--gold); border-radius: 1px; overflow: hidden; background: var(--field); }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--faint); padding: 7px 16px; background: transparent; font-size: 16px; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed=true] { background: var(--lapis); color: var(--gold-hi); }
+.help { color: var(--ink-soft); font-size: 16px; margin: 8px 0 12px; }
+#modeHelp { font-size: 17px; color: var(--ink); margin-top: 14px; }
+#modeHelp::first-letter { float: left; font: 400 46px/.85 var(--blackletter); color: var(--rubric); padding: 4px 6px 0 0; }
+.section { margin-top: 22px; clear: both; }
+.section h3 { font: 400 17px/1.2 var(--caps); letter-spacing: .1em; color: var(--rubric); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.section h3::before { content: "❧"; font-family: var(--text); font-size: 18px; }
+.section h3::after { content: ""; flex: 1; border-top: 1px solid var(--gold); opacity: .6; }
+table.voices { border-collapse: collapse; width: 100%; }
+table.voices th, table.voices td { text-align: left; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); vertical-align: middle; }
+table.voices th { font: 13px var(--caps); color: var(--ink-soft); letter-spacing: .06em; font-weight: 400; }
+table.voices td.v { font: 400 19px/1 var(--caps); color: var(--rubric); width: 48px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0; }
+.row > b { font: 400 16px var(--caps); color: var(--ink); min-width: 64px; letter-spacing: .03em; }
+.radio { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--faint); border-radius: 1px; margin-bottom: 8px; cursor: pointer; background: var(--field); }
+.radio input { margin-top: 5px; }
+.radio b { display: block; font: 400 17px var(--caps); letter-spacing: .03em; }
+.radio span { color: var(--ink-soft); font-size: 15.5px; }
+.radio.on { border-color: var(--gold); background: var(--wash); box-shadow: inset 3px 0 0 var(--rubric); }
+.calc { color: var(--ink-soft); font-size: 15px; font-style: italic; }
+aside h3 { font: 400 17px/1.2 var(--caps); letter-spacing: .1em; color: var(--rubric); margin: 0 0 10px; }
+aside h3::before { content: "❧ "; font-family: var(--text); }
+aside ul { margin: 0; padding-left: 0; list-style: none; }
+aside li { margin: 6px 0; font-size: 16px; padding-left: 18px; position: relative; }
+aside li::before { content: "¶"; position: absolute; left: 0; color: var(--rubric); }
+aside li b { font-weight: 600; }
+.editor > aside .panel { margin-bottom: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.disabled-overlay { opacity: .5; pointer-events: none; filter: sepia(.3); }
+.hidden { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.slider { display: flex; align-items: center; gap: 10px; }
+.slider input[type=range] { flex: 1; accent-color: var(--rubric); }
+.colophon { text-align: center; margin: 26px 0 0; color: var(--ink-soft); font-style: italic; font-size: 15px; }
+.colophon b { font: 400 18px var(--blackletter); color: var(--rubric); font-style: normal; }
+@media (max-width: 520px) {
+  h1 { font-size: 40px; align-items: flex-start; } h1 .initial { width: 52px; height: 52px; font-size: 42px; flex: none; }
+  h1 small { font-size: 13px; margin-top: 4px; }
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel { padding: 14px 14px; } .seg button { padding: 6px 11px; }
+}
+/* ---- Hocket additions ---- */
+/* "Hocket Title": UnifrakturMaguntia with the k redrawn (the leg of the h, narrowed, instead
+   of the t-like crossbar), cut down to the letters of the title. SIL Open Font License 1.1; derived from
+   UnifrakturMaguntia (c) 2010 j. 'mach' wust, (c) 2009 Peter Wiegel. See fonts/OFL.txt. */
+@font-face { font-family: "Hocket Title"; font-style: normal; font-weight: 400; src: url(data:font/woff2;base64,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) format("woff2"); }
+.hk-title { font-family: "Hocket Title", var(--blackletter); }
+:root { --v1: var(--rubric); --v2: var(--lapis); --v3: #3d7650; --v4: #7a3a74; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --v3: #67ad7f; --v4: #b873b0; } }
+:root[data-theme="dark"] { --v3: #67ad7f; --v4: #b873b0; }
+.vn { font: 400 19px/1 var(--caps); }
+.vn.c1 { color: var(--v1); } .vn.c2 { color: var(--v2); } .vn.c3 { color: var(--v3); } .vn.c4 { color: var(--v4); }
+.radio .sub { margin-top: 7px; }
+.list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.list select, .list input[type=number] { width: 56px; text-align: center; }
+.list .arrow { color: var(--faint); }
+.mini { padding: 2px 10px; font-size: 15px; line-height: 1.2; }
+/* the pattern: one cell per incoming note */
+.pat { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin: 8px 0 6px; }
+@media (max-width: 720px) { .pat { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.pat button { padding: 6px 0 4px; min-width: 0; font: 400 15px/1 var(--caps); letter-spacing: 0; border-radius: 1px; background: var(--field); }
+.pat button.off { opacity: .28; }
+.pat button.p1 { background: var(--v1); color: var(--rubric-ink); border-color: var(--v1); }
+.pat button.p2 { background: var(--v2); color: var(--lapis-ink); border-color: var(--v2); }
+.pat button.p3 { background: var(--v3); color: #f4ecd4; border-color: var(--v3); }
+.pat button.p4 { background: var(--v4); color: #f4ecd4; border-color: var(--v4); }
+.pat button.p5 { background: var(--gold); color: var(--ink); border-color: var(--gold-hi); }
+.pat button.p0 { color: var(--faint); }
+.pat .ix { display: block; font: 10px/1 var(--text); opacity: .6; margin-top: 3px; }
+#patText { width: 100%; max-width: 560px; font-family: var(--text); letter-spacing: .08em; }
+/* the preview: four lanes, one column per note */
+.preview { display: grid; gap: 3px; margin-top: 6px; }
+.preview .lane { display: grid; grid-template-columns: 34px repeat(48, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.preview .lane > b { font: 400 14px var(--caps); }
+.preview i { display: block; height: 13px; border-radius: 1px; background: color-mix(in srgb, var(--faint) 18%, transparent); }
+.preview .l1 i.on { background: var(--v1); } .preview .l2 i.on { background: var(--v2); }
+.preview .l3 i.on { background: var(--v3); } .preview .l4 i.on { background: var(--v4); }
+.preview i.rest { background: transparent; border: 1px dotted var(--faint); }
+.preview .ticks { display: grid; grid-template-columns: 34px repeat(48, minmax(0, 1fr)); gap: 2px; font: 10px var(--text); color: var(--ink-soft); }
+.calrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.calrow .msg { font-size: 14px; }
+.ok-mark { color: var(--gold); } .bad-mark { color: var(--rubric); }
+/* the score */
+.score-panel { margin: 20px 5px 0; }
+.score-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; margin-bottom: 10px; }
+.score-head h2 { margin: 0; font: 400 32px/1 var(--blackletter); }
+.score-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 10px; }
+.score-tools label { font: 14px var(--caps); color: var(--ink-soft); letter-spacing: .03em; }
+#scoreBox { overflow: hidden; min-height: 120px; background: var(--field); border: 1px solid var(--faint); }
+#scoreBox svg { display: block; }
+.score-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+#scoreScroll { flex: 1; min-width: 160px; accent-color: var(--rubric); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span><span class="hk-title">Hocket</span><small>Liber Hoquetorum · a booke of twelve hockets for the Workshop System Computer</small></span></h1>
+    <div class="status" aria-live="polite">
+      <span class="pill"><span id="connDot" class="dot"></span><span id="connText">Not connected</span></span>
+      <span class="pill hidden" id="runPill"><span id="runDot" class="dot"></span><span id="runText"></span></span>
+      <span class="pill hidden save" id="savePill"></span>
+    </div>
+  </header>
+
+  <div class="ornament" aria-hidden="true">✠ ❦ ✠</div>
+
+  <div class="panel connect">
+    <button class="primary" id="connectBtn">Connect to card</button>
+    <div class="ports">
+      <label>From card <select id="inSel"></select></label>
+      <label>To card <select id="outSel"></select></label>
+    </div>
+    <span class="msg" id="connMsg">Plug the card in by USB and use Chrome or Edge. Your browser will ask to allow MIDI (including SysEx).</span>
+  </div>
+
+  <div id="main" class="disabled-overlay">
+    <div class="slots" id="slots" role="list" aria-label="Presets"></div>
+
+    <div class="editor">
+      <section class="panel" id="editor" aria-label="Preset editor">
+        <div class="edhead">
+          <h2 id="edTitle">Preset 1</h2>
+          <span class="leds big" id="edLeds"></span>
+          <label>Name <input type="text" class="name" id="name" maxlength="12"></label>
+          <span class="spacer"></span>
+          <button id="activateBtn">Make active on card</button>
+        </div>
+
+        <div class="seg" id="modeSeg" role="group" aria-label="Mode">
+          <button data-v="0" aria-pressed="false">Runs</button><button data-v="1" aria-pressed="false">Pattern</button>
+        </div>
+        <p class="help" id="modeHelp"></p>
+
+        <div id="modeBody"></div>
+
+        <div class="section">
+          <h3>The first 48 notes</h3>
+          <div class="preview" id="preview" aria-label="Which voice plays each of the first 48 notes"></div>
+          <div class="row" style="margin-top:6px"><span class="calc" id="previewNote"></span><button class="mini hidden" id="reroll">Another possibility</button></div>
+        </div>
+
+        <div class="section">
+          <h3>Voices</h3>
+          <table class="voices">
+            <thead><tr><th>Voice</th><th>Output</th><th>Transpose</th></tr></thead>
+            <tbody id="voiceRows"></tbody>
+          </table>
+        </div>
+
+        <div class="section" id="gateSection">
+          <h3>Gates</h3>
+          <label class="radio" data-g="0"><input type="radio" name="gate" value="0">
+            <div><b>As played</b><span>Each voice's gate follows the incoming gate, so the hocket keeps the rests your sequence has.</span></div></label>
+          <label class="radio" data-g="1"><input type="radio" name="gate" value="1">
+            <div><b>Legato</b><span>A voice holds its note until the next note comes in, whichever voice plays it: one seamless line passed between the voices.</span></div></label>
+          <label class="radio" data-g="2"><input type="radio" name="gate" value="2">
+            <div><b>Sustain</b><span>A voice holds its note until its own next turn, so the notes ring on over each other and build chords.</span></div></label>
+          <p class="help">Two notes running on the same voice are separated by a 2 ms gap, so envelopes start again.</p>
+        </div>
+
+        <div class="section" id="seedSection">
+          <h3>Chance</h3>
+          <label class="radio" data-s="0"><input type="radio" name="seed" value="0">
+            <div><b>A new sequence every Play</b><span>The random choices come out differently each time.</span></div></label>
+          <label class="radio" data-s="1"><input type="radio" name="seed" value="1">
+            <div><b>The same sequence every Play</b><span>The random choices repeat exactly each time you play (and after Pulse In 2), so a take can be played again.</span>
+              <div class="row sub">Sequence number <input type="number" id="seedNum" min="1" max="9999"></div></div></label>
+        </div>
+      </section>
+
+      <aside>
+        <div class="panel">
+          <h3>The Rule of the Card</h3>
+          <ul>
+            <li><b>CV In 1</b> pitch, <b>Pulse In 1</b> gate or clock</li>
+            <li><b>Z up</b> — play</li>
+            <li><b>Z middle</b> — stop</li>
+            <li><b>Hold Z down + turn Main</b> (when stopped) — choose preset 1–12; let go to keep it</li>
+            <li><b>Pulse In 2</b> — start the hocket again from the top of its order or pattern</li>
+            <li>LEDs when stopped: the active preset. One LED lit = presets 1–6; all lit but one = presets 7–12.</li>
+            <li>LEDs when playing: 1–4 = Voices I–IV sounding, 5 = a note came in, 6 = a clock is coming in.</li>
+            <li>X and Y do nothing.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Outputs</h3>
+          <div class="seg" id="layoutSeg" role="radiogroup" aria-label="Outputs">
+            <button data-v="0">Two CV + two synth</button><button data-v="1">Four CV</button>
+          </div>
+          <p class="help" id="layoutHelp"></p>
+          <div id="timbreRow" class="row"><b>Synth</b><select id="timbre" aria-label="Synth sound">
+            <option value="0">Sine</option><option value="1">Recorder</option><option value="2">Shawm</option><option value="3">Pluck</option></select></div>
+          <div id="calBox" class="hidden">
+            <p class="help" style="margin-bottom:4px">Calibrate each audio out once: stop the card, patch the audio out into CV In 1 and press its button (about 4 s). CV In 1 must be calibrated first.</p>
+            <div class="calrow"><button class="mini" data-cal="0">Calibrate Audio Out 1</button><span class="msg" id="cal0"></span></div>
+            <div class="calrow"><button class="mini" data-cal="1">Calibrate Audio Out 2</button><span class="msg" id="cal1"></span></div>
+          </div>
+          <h3 style="margin-top:14px">Pulse Outs</h3>
+          <div class="seg" id="pulseAssign" role="radiogroup" aria-label="Pulse outs">
+            <button data-v="0">Voice I &amp; II gates</button><button data-v="1">Triggers</button>
+          </div>
+          <p class="help" id="pulseAssignHelp"></p>
+        </div>
+        <div class="panel">
+          <h3>Pulse In 1</h3>
+          <div class="seg" id="pulseMode" role="radiogroup" aria-label="Pulse In 1">
+            <button data-v="0">Clock</button><button data-v="1">Keyboard gate</button>
+          </div>
+          <p class="help" id="pulseHelp"></p>
+          <p class="help" id="tuneNote" style="margin-top:4px"></p>
+        </div>
+        <div class="panel">
+          <h3>Internal tempo</h3>
+          <p class="help" style="margin-top:0">One note per beat when nothing is patched into Pulse In 1.</p>
+          <div class="slider"><input type="range" id="bpmRange" min="20" max="300" aria-label="Internal tempo"><input type="number" id="bpm" min="20" max="300"> BPM</div>
+        </div>
+        <div class="panel">
+          <h3>The Archive</h3>
+          <div class="tools">
+            <button id="exportBtn">Save to file</button>
+            <button id="importBtn">Load from file</button>
+            <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+            <button id="factoryBtn">Factory presets</button>
+          </div>
+          <p class="help">Changes are sent to the card as you make them. The card stores them once it is stopped.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <section class="panel score-panel" aria-label="Live score">
+    <div class="score-head">
+      <h2>The Score</h2>
+      <span class="msg" id="scoreStatus">What the card plays, written out live while this page is connected: the incoming line (Cantus), coloured by the voice that takes each note, above the four voices.</span>
+    </div>
+    <div class="score-tools">
+      <div class="seg" id="scoreView" role="group" aria-label="Notation">
+        <button data-v="metric" aria-pressed="true">Metric</button><button data-v="proportional" aria-pressed="false">Proportional</button>
+      </div>
+      <span id="metricOpts" class="row">
+        <label>1 step = <select id="stepVal"><option value="4">crotchet</option><option value="8" selected>quaver</option><option value="16">semiquaver</option></select></label>
+        <label>Time <select id="tsSel"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/4</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/8</option><option>7/8</option></select></label>
+        <label>Rhythm to the nearest <select id="gridSel"><option value="1">step</option><option value="2" selected>½ step</option><option value="4">¼ step</option></select></label>
+        <label>Note lengths <select id="heldSel"><option value="1" selected>to the end of the step</option><option value="0">as gated</option></select></label>
+      </span>
+      <span id="propOpts" class="row hidden"><label>Show <select id="zoom"><option value="5000">5 seconds</option><option value="10000" selected>10 seconds</option><option value="20000">20 seconds</option><option value="40000">40 seconds</option></select></label></span>
+      <label>Key <select id="keySel"><option value="auto">from the notes</option><option value="none">none (accidentals)</option></select></label>
+    </div>
+    <p class="help" id="scoreKeyNote" style="margin:0 0 8px"></p>
+    <div id="scoreBox"></div>
+    <div class="score-foot">
+      <button id="scoreFollow">Pause</button>
+      <input type="range" id="scoreScroll" min="0" max="0" value="0" aria-label="Scroll back through the take" disabled>
+      <button id="scoreClear">Clear</button>
+      <button id="scoreMidi">Save MIDI</button>
+    </div>
+  </section>
+
+  <p class="colophon"><b>Explicit liber hoquetorum.</b> Scribed for the Workshop System Computer.</p>
+</div>
+
+<script>
+"use strict";
+// ---- protocol (matches hocket_ws.ino, SX_PROTOCOL 1) ----
+const HDR = [0x7D, 0x48, 0x4B];
+const P_FIELDS = 80, NAME_AT = 63, NAME_LEN = 12, SLOTS = 12;
+const F = { MODE: 0, RUNRULE: 1, RUN_N: 2, RUN_MIN: 3, RUN_MAX: 4, LP_LEN: 5, LP: 6, ORDRULE: 14, ORD_LEN: 15, ORD: 16,
+  PAT_LEN: 24, PAT: 25, TR: 57, GATE: 61, SEED: 62 };
+const MODES = [
+  { v: 0, name: "Runs", help: "Each voice takes a run of notes from the incoming line, then hands it on. Set how long each run is, and the order in which the voices take their turns." },
+  { v: 1, name: "Pattern", help: "Write the hocket out note by note: for each incoming note, which voice plays it, or a rest where nobody does, or tutti where everyone does. The pattern goes round and round." },
+];
+const RUN_RULES = [
+  { v: 0, name: "Fixed", help: "Every run is the same length. 1 sends each note to a different voice." },
+  { v: 1, name: "Random", help: "Each run is a new random length between the two numbers." },
+  { v: 2, name: "A pattern of lengths", help: "The runs follow a list of lengths, round and round. When the list and the order are different lengths, the two cycles turn against each other." },
+];
+const ORD_RULES = [
+  { v: 0, name: "In order", help: "Round the order again and again." },
+  { v: 1, name: "Back and forth", help: "Along the order and back again, without repeating the ends: 1 2 3 4 3 2 1 2 …" },
+  { v: 2, name: "Random, never twice running", help: "A random voice from the order for each run, never the one that has just played." },
+  { v: 3, name: "Random", help: "A random voice from the order for each run. The same voice can come up again, which makes a longer run." },
+  { v: 4, name: "Shuffled", help: "Every entry of the order once per round, in a new order each round." },
+];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const VR = ["I", "II", "III", "IV"];
+const SR = 48000;
+
+let midi = null, inPort = null, outPort = null;
+let info = null;
+let presets = Array.from({ length: SLOTS }, () => null);
+let state = { active: 0, running: false, pending: false, tune: null, clock: false };
+let glob = null;                 // {bpm, pulseMode, layout, pulseAssign, timbre, inCal, ao:[..]}
+let sel = 0;
+let previewSeed = 1;
+const sendTimers = {}, inflight = {};
+let bpmTimer = null, helloTimer = null;
+
+const $ = id => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v | 0));
+
+// ---- the distribution, exactly as the card does it (HocketEngine.h) ----
+class Distributor {
+  constructor(seed) { this.rng = (seed >>> 0) || 0x9E3779B9; this.runLeft = 0; this.ordPos = -1; this.ppPos = -1; this.lpPos = -1; this.patPos = 0;
+    this.shuf = []; this.shufPos = 8; this.shufLen = 0; this.cur = -1; this.lastMask = 0; this.newRun = false; }
+  rand32() { let r = this.rng; r = (r ^ (r << 13)) >>> 0; r = (r ^ (r >>> 17)) >>> 0; r = (r ^ (r << 5)) >>> 0; this.rng = r; return r; }
+  randRange(lo, hi) { return lo + (this.rand32() % (hi - lo + 1)); }
+  ov(f, i) { return clamp(f[F.ORD + i], 1, 4) - 1; }
+  next(f) {
+    this.newRun = false;
+    if (clamp(f[F.MODE], 0, 1) === 1) {
+      const len = clamp(f[F.PAT_LEN], 1, 32); if (this.patPos >= len) this.patPos = 0;
+      const e = clamp(f[F.PAT + this.patPos], 0, 5); this.patPos = (this.patPos + 1) % len;
+      const m = e === 0 ? 0 : e === 5 ? 15 : 1 << (e - 1); this.newRun = m !== this.lastMask; this.lastMask = m; return m;
+    }
+    if (this.runLeft <= 0) { this.cur = this.pick(f); this.runLeft = this.runLen(f); this.newRun = true; }
+    this.runLeft--; this.lastMask = 1 << this.cur; return this.lastMask;
+  }
+  pick(f) {
+    const n = clamp(f[F.ORD_LEN], 1, 8);
+    switch (clamp(f[F.ORDRULE], 0, 4)) {
+      case 1: { const period = n > 1 ? 2 * n - 2 : 1; this.ppPos = (this.ppPos + 1) % period; return this.ov(f, this.ppPos < n ? this.ppPos : period - this.ppPos); }
+      case 2: { for (let t = 0; t < 16; t++) { const v = this.ov(f, this.randRange(0, n - 1)); if (v !== this.cur) return v; }
+        for (let i = 0; i < n; i++) { const v = this.ov(f, i); if (v !== this.cur) return v; } return this.ov(f, 0); }
+      case 3: return this.ov(f, this.randRange(0, n - 1));
+      case 4: {
+        if (this.shufPos >= this.shufLen || this.shufLen !== n) {
+          this.shufLen = n; this.shuf = [...Array(n).keys()];
+          for (let i = n - 1; i > 0; i--) { const j = this.randRange(0, i); [this.shuf[i], this.shuf[j]] = [this.shuf[j], this.shuf[i]]; }
+          if (n > 1 && this.ov(f, this.shuf[0]) === this.cur) [this.shuf[0], this.shuf[n - 1]] = [this.shuf[n - 1], this.shuf[0]];
+          this.shufPos = 0;
+        }
+        return this.ov(f, this.shuf[this.shufPos++]);
+      }
+      default: this.ordPos = (this.ordPos + 1) % n; return this.ov(f, this.ordPos);
+    }
+  }
+  runLen(f) {
+    switch (clamp(f[F.RUNRULE], 0, 2)) {
+      case 1: { let a = clamp(f[F.RUN_MIN], 1, 16), b = clamp(f[F.RUN_MAX], 1, 16); if (a > b) [a, b] = [b, a]; return this.randRange(a, b); }
+      case 2: { const n = clamp(f[F.LP_LEN], 1, 8); this.lpPos = (this.lpPos + 1) % n; return clamp(f[F.LP + this.lpPos], 1, 16); }
+      default: return clamp(f[F.RUN_N], 1, 16);
+    }
+  }
+}
+const cardSeed = s => Math.imul(s, 2654435761) >>> 0;   // the card's seed for a fixed sequence number
+function usesChance(f) { return f[F.MODE] === 0 && (f[F.RUNRULE] === 1 || f[F.ORDRULE] >= 2); }
+window.HK = { Distributor, F, cardSeed };               // (for testing)
+
+// ---- LEDs: slot i on the 6 LEDs ----
+function ledPattern(i) { return i < 6 ? (1 << i) : (0x3F & ~(1 << (i - 6))); }
+function ledsEl(i, big) {
+  const p = ledPattern(i), e = h("span", { class: "leds" + (big ? " big" : ""), "aria-hidden": "true" });
+  for (let k = 0; k < 6; k++) e.append(h("i", { class: (p >> k) & 1 ? "on" : "" }));
+  return e;
+}
+function ledWords(i) { return i < 6 ? `LED ${i + 1} lit` : `all LEDs lit except LED ${i - 5}`; }
+
+// ---- MIDI ----
+function send(cmd, data = []) {
+  if (!outPort) return;
+  try { outPort.send([0xF0, ...HDR, cmd, ...data.map(b => b & 0x7F), 0xF7]); } catch (e) { setMsg("Couldn't send to the card: " + e.message, true); }
+}
+const enc14 = v => [v & 0x7F, (v >> 7) & 0x7F];
+function sendPreset(slot) { inflight[slot] = (inflight[slot] || 0) + 1; send(0x03, [slot, ...presets[slot].flatMap(enc14)]); }
+function setGlobal(i, v) { send(0x07, [i, ...enc14(v)]); }
+
+function onMessage(ev) {
+  const d = ev.data;
+  if (d[0] !== 0xF0 || d[1] !== HDR[0] || d[2] !== HDR[1] || d[3] !== HDR[2]) return;
+  const cmd = d[4], p = Array.from(d.slice(5, d.length - 1));
+  if (cmd === 0x41) {
+    info = { fw: p[0], slots: p[1], fields: p[2], proto: p[3] };
+    if (info.fields !== P_FIELDS || info.slots !== SLOTS) { setMsg(`This page doesn't match the card's firmware (v0.${info.fw}). Update the card or the page.`, true); return; }
+    setConn(true, `Connected — Hocket v0.${info.fw}`);
+    send(0x0C);
+    for (let s = 0; s < SLOTS; s++) send(0x02, [s]);
+  } else if (cmd === 0x42) {
+    const slot = p[0], f = [];
+    for (let i = 0; i < P_FIELDS; i++) f.push(p[1 + 2 * i] | (p[2 + 2 * i] << 7));
+    const busy = sendTimers[slot] || inflight[slot] > 0;
+    if (!busy) presets[slot] = f;
+    renderSlots(); if (slot === sel && !busy) renderEditor();
+    if (presets.every(Boolean)) $("main").classList.remove("disabled-overlay");
+  } else if (cmd === 0x43) {
+    if (inflight[p[0]] > 0) inflight[p[0]]--;
+    if (!p[1]) setMsg(`The card rejected preset ${p[0] + 1}.`, true);
+    renderState();
+  } else if (cmd === 0x44) {
+    state = { active: p[0], running: !!p[1], pending: !!p[2], tune: p[3] - 64, clock: !!p[4] };
+    renderState(); renderSlots(); renderActivate(); renderCal();
+  } else if (cmd === 0x45) {
+    glob = { bpm: p[0] | (p[1] << 7), pulseMode: p[2], layout: p[3], pulseAssign: p[4], timbre: p[5], inCal: !!p[6], ao: [!!p[7], !!p[8]] };
+    renderGlobals(); if (presets[sel]) renderVoices();
+  } else if (cmd === 0x46) {
+    onScoreEvent(p);
+  } else if (cmd === 0x47) {
+    const ch = p[0], st = p[1];
+    calMsg[ch] = st === 0 ? { ok: true, t: "Calibrated. Thank you." } :
+      st === 1 ? { ok: false, t: "Failed — check Audio Out " + (ch + 1) + " goes to CV In 1. The previous calibration is kept." } :
+      st === 2 ? { ok: false, t: "Stop the card first (Z middle)." } :
+      { ok: false, t: "Calibrate CV In 1 first: patch CV Out 1 → CV In 1, hold Z down and power on." };
+    calBusy[ch] = false; renderCal();
+  }
+}
+
+function portList() {
+  const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
+  const fill = (selEl, ports, cur) => {
+    selEl.replaceChildren(...ports.map(pt => h("option", { value: pt.id, selected: cur && pt.id === cur.id }, pt.name)));
+    if (!ports.length) selEl.append(h("option", { value: "" }, "(none)"));
+  };
+  const pick = ports => ports.find(pt => /hocket/i.test(pt.name)) || ports.find(pt => /pico|workshop|computer/i.test(pt.name)) || (ports.length === 1 ? ports[0] : null);
+  if (!inPort || inPort.state !== "connected") inPort = pick(ins);
+  if (!outPort || outPort.state !== "connected") outPort = pick(outs);
+  fill($("inSel"), ins, inPort); fill($("outSel"), outs, outPort);
+}
+function attach() {
+  for (const i of midi.inputs.values()) i.onmidimessage = null;
+  if (inPort) inPort.onmidimessage = onMessage;
+  if (inPort && outPort) {
+    // say hello, and keep asking for a few seconds in case the first one is missed while the card starts up
+    setConn(false, "Talking to the card…"); send(0x01);
+    let tries = 0; clearInterval(helloTimer);
+    helloTimer = setInterval(() => {
+      if (info) { clearInterval(helloTimer); return; }
+      if (++tries <= 6) send(0x01);
+      else { clearInterval(helloTimer); setMsg("No reply from the card. Check it is running Hocket (v0.4 or later), and that the right ports are chosen. Unplugging and replugging the USB cable can help.", true); }
+    }, 700);
+  }
+  else { setConn(false, "Card not found"); setMsg("Couldn't find the card's MIDI port. Is it plugged in? You can also pick the ports by hand.", true); }
+}
+async function connect() {
+  if (!navigator.requestMIDIAccess) { setMsg("This browser has no Web MIDI. Use Chrome or Edge on a computer.", true); return; }
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (e) { setMsg("MIDI access was refused. Allow MIDI (with SysEx) for this page and try again.", true); return; }
+  midi.onstatechange = () => { const a = inPort, b = outPort; portList(); if (inPort !== a || outPort !== b) { info = null; attach(); } };
+  portList(); attach();
+  $("connectBtn").textContent = "Reconnect";
+}
+
+// ---- status ----
+function setMsg(t, err) { $("connMsg").textContent = t; $("connMsg").classList.toggle("err", !!err); }
+function setConn(ok, text) { $("connDot").className = "dot" + (ok ? " ok" : ""); $("connText").textContent = text; if (ok) setMsg("Connected. Edits go straight to the card."); }
+function renderState() {
+  $("runPill").classList.remove("hidden");
+  $("runDot").className = "dot" + (state.running ? " play" : "");
+  $("runText").textContent = (state.running ? "Playing" : "Stopped") + ` · preset ${state.active + 1} active`;
+  const sp = $("savePill"); sp.classList.remove("hidden");
+  const local = Object.keys(sendTimers).length > 0 || Object.values(inflight).some(n => n > 0);
+  sp.className = "pill save " + (local || state.pending ? "wait" : "ok");
+  sp.textContent = local ? "Sending…" : state.pending ? "Will be stored when the card stops" : "Stored on the card";
+  const tn = state.tune;
+  $("tuneNote").textContent = tn == null ? "" : `Input tuning: the card is centring the input by ${tn > 0 ? "+" : ""}${tn} cents` +
+    (Math.abs(tn) >= 25 ? " — your source sits well between this card's semitones; calibrating CV In 1 (or the source's own CV tuning) would remove the need." : ".");
+}
+function renderActivate() {
+  const b = $("activateBtn");
+  if (sel === state.active) { b.disabled = true; b.textContent = "Active on card"; b.title = ""; }
+  else { b.disabled = state.running; b.textContent = "Make active on card"; b.title = state.running ? "Stop the card (Z middle) to change preset" : ""; }
+}
+
+// ---- slots ----
+function nameOf(f) { let s = ""; for (let i = 0; i < NAME_LEN && f[NAME_AT + i]; i++) s += String.fromCharCode(f[NAME_AT + i]); return s; }
+function shortDesc(f) {
+  if (f[F.MODE] === 1) return `Pattern ${f[F.PAT_LEN]}`;
+  const r = f[F.RUNRULE];
+  return r === 0 ? `Runs of ${f[F.RUN_N]}` : r === 1 ? `Runs ${Math.min(f[F.RUN_MIN], f[F.RUN_MAX])}–${Math.max(f[F.RUN_MIN], f[F.RUN_MAX])}` : "Run pattern";
+}
+function renderSlots() {
+  const wrap = $("slots"); wrap.replaceChildren();
+  for (let s = 0; s < SLOTS; s++) {
+    const f = presets[s];
+    wrap.append(h("button", { class: "slot" + (s === sel ? " sel" : "") + (s === state.active ? " active" : ""), role: "listitem",
+      "aria-label": `Preset ${s + 1}${f ? ", " + nameOf(f) : ""}${s === state.active ? ", active on the card" : ""}`,
+      onclick: () => { sel = s; renderSlots(); renderEditor(); } },
+      h("span", { class: "num", title: `Preset ${s + 1}` }, ROMAN[s]),
+      h("span", { class: "nm" }, f ? (nameOf(f) || "—") : "…"),
+      h("span", { class: "md" }, h("span", {}, f ? shortDesc(f) : ""), ledsEl(s))));
+  }
+}
+
+// ---- editor ----
+function cur() { return presets[sel]; }
+function setField(i, v) { cur()[i] = v; queueSend(sel); renderPreview(); }
+function queueSend(slot) {
+  clearTimeout(sendTimers[slot]);
+  sendTimers[slot] = setTimeout(() => { delete sendTimers[slot]; sendPreset(slot); renderState(); }, 250);
+  renderState(); renderSlots();
+}
+function num(i, min, max, opts = {}) {
+  const e = h("input", { type: "number", min, max, step: 1, value: cur()[i], "aria-label": opts.label || "" });
+  e.addEventListener("change", () => {
+    let v = parseInt(e.value, 10); if (isNaN(v)) v = cur()[i];
+    v = Math.max(min, Math.min(max, v)); e.value = v; setField(i, v); if (opts.after) opts.after();
+  });
+  return e;
+}
+function radioCard(name, checked, title, help, onpick, extra) {
+  return h("label", { class: "radio" + (checked ? " on" : "") },
+    h("input", { type: "radio", name, checked, onchange: onpick }),
+    h("div", {}, h("b", {}, title), h("span", {}, help), extra || null));
+}
+function lengthList(lenField, baseField, max, valMin, valMax, label) {
+  // a row of number boxes with − / + to shorten or lengthen the list
+  const f = cur(), n = clamp(f[lenField], 1, max);
+  const row = h("div", { class: "list" });
+  for (let k = 0; k < n; k++) row.append(num(baseField + k, valMin, valMax, { label: `${label} ${k + 1}` }));
+  row.append(h("button", { class: "mini", disabled: n <= 1, "aria-label": "Shorter", onclick: () => { setField(lenField, n - 1); renderMode(); } }, "−"),
+             h("button", { class: "mini", disabled: n >= max, "aria-label": "Longer", onclick: () => { const t = baseField + n; if (!f[t]) f[t] = valMin; setField(lenField, n + 1); renderMode(); } }, "+"));
+  return row;
+}
+function orderList() {
+  const f = cur(), n = clamp(f[F.ORD_LEN], 1, 8), row = h("div", { class: "list" });
+  for (let k = 0; k < n; k++) {
+    const s = h("select", { "aria-label": `Order position ${k + 1}` }, ...[1, 2, 3, 4].map(v => h("option", { value: v, selected: f[F.ORD + k] === v }, VR[v - 1])));
+    s.className = "vn c" + f[F.ORD + k];
+    s.addEventListener("change", () => { setField(F.ORD + k, +s.value); s.className = "vn c" + s.value; });
+    if (k) row.append(h("span", { class: "arrow", "aria-hidden": "true" }, "→"));
+    row.append(s);
+  }
+  row.append(h("button", { class: "mini", disabled: n <= 1, "aria-label": "Shorter", onclick: () => { setField(F.ORD_LEN, n - 1); renderMode(); } }, "−"),
+             h("button", { class: "mini", disabled: n >= 8, "aria-label": "Longer", onclick: () => { f[F.ORD + n] = (f[F.ORD + n - 1] % 4) + 1; setField(F.ORD_LEN, n + 1); renderMode(); } }, "+"));
+  return row;
+}
+
+const PAT_CH = ["–", "I", "II", "III", "IV", "T"];
+function patToText(f) { const n = clamp(f[F.PAT_LEN], 1, 32), out = []; for (let i = 0; i < n; i++) { const e = f[F.PAT + i]; out.push(e === 0 ? "-" : e === 5 ? "T" : String(e)); } return out.join(" "); }
+function textToPat(s) {
+  const out = [];
+  for (const tok of s.toUpperCase().replace(/,/g, " ").split(/\s+/).filter(Boolean)) {
+    for (const ch of (/^(IV|III|II|I)$/.test(tok) ? [tok] : tok.split(""))) {
+      const m = { "1": 1, "2": 2, "3": 3, "4": 4, I: 1, II: 2, III: 3, IV: 4, T: 5, A: 5, "-": 0, "0": 0, R: 0, ".": 0 }[ch];
+      if (m !== undefined && out.length < 32) out.push(m);
+    }
+  }
+  return out;
+}
+
+function renderMode() {
+  const f = cur(), body = $("modeBody"); body.replaceChildren();
+  const m = clamp(f[F.MODE], 0, 1);
+  for (const b of $("modeSeg").children) b.setAttribute("aria-pressed", String(+b.dataset.v === m));
+  $("modeHelp").textContent = MODES[m].help;
+
+  if (m === 0) {
+    const r = clamp(f[F.RUNRULE], 0, 2);
+    const extra = [
+      h("div", { class: "row sub" }, "Each run is", num(F.RUN_N, 1, 16, { label: "Run length" }), "notes"),
+      h("div", { class: "row sub" }, "Between", num(F.RUN_MIN, 1, 16, { label: "Shortest run" }), "and", num(F.RUN_MAX, 1, 16, { label: "Longest run" }), "notes"),
+      h("div", { class: "sub" }, lengthList(F.LP_LEN, F.LP, 8, 1, 16, "Run length")),
+    ];
+    body.append(h("div", { class: "section" }, h("h3", {}, "Length of each run"),
+      ...RUN_RULES.map(rr => radioCard("runrule", r === rr.v, rr.name, rr.help, () => { setField(F.RUNRULE, rr.v); renderMode(); renderSeed(); }, r === rr.v ? extra[rr.v] : null))));
+    const o = clamp(f[F.ORDRULE], 0, 4);
+    body.append(h("div", { class: "section" }, h("h3", {}, "Order of the voices"),
+      h("p", { class: "help", style: "margin-top:0" }, "The voices that take part, in the order they come in. Leave a voice out for fewer voices; list it twice and, in the random orders, it comes up twice as often."),
+      orderList(),
+      h("div", { style: "margin-top:10px" }, ...ORD_RULES.map(or => radioCard("ordrule", o === or.v, or.name, or.help, () => { setField(F.ORDRULE, or.v); renderMode(); renderSeed(); })))));
+  } else {
+    const n = clamp(f[F.PAT_LEN], 1, 32);
+    const grid = h("div", { class: "pat", role: "group", "aria-label": "Pattern" });
+    const txt = h("input", { type: "text", id: "patText", value: patToText(f), "aria-label": "Pattern as text", spellcheck: "false" });
+    const refresh = () => { renderPatGrid(grid); txt.value = patToText(f); };
+    txt.addEventListener("change", () => {
+      const p = textToPat(txt.value); if (!p.length) { txt.value = patToText(f); return; }
+      p.forEach((v, i) => f[F.PAT + i] = v); f[F.PAT_LEN] = p.length; queueSend(sel); renderPreview(); renderMode();
+    });
+    body.append(h("div", { class: "section" }, h("h3", {}, "The pattern"),
+      h("p", { class: "help", style: "margin-top:0" }, "One box per incoming note. Click to change it (I → II → III → IV → T tutti → – rest); shift-click goes back. Or type it: 1 2 1 2 3 4 T -"),
+      h("div", { class: "row" }, "Length", num(F.PAT_LEN, 1, 32, { label: "Pattern length", after: refresh }), "notes"),
+      grid, txt));
+    renderPatGrid(grid);
+  }
+  renderPreview();
+}
+function renderPatGrid(grid) {
+  const f = cur(), n = clamp(f[F.PAT_LEN], 1, 32); grid.replaceChildren();
+  for (let i = 0; i < 32; i++) {
+    const e = clamp(f[F.PAT + i], 0, 5);
+    grid.append(h("button", { class: "p" + e + (i >= n ? " off" : ""), "aria-label": `Note ${i + 1}: ${e === 0 ? "rest" : e === 5 ? "tutti" : "voice " + e}`,
+      onclick: ev => {
+        if (i >= n) { f[F.PAT_LEN] = i + 1; }
+        f[F.PAT + i] = (e + (ev.shiftKey ? 5 : 1)) % 6;
+        queueSend(sel); renderPreview(); renderMode();
+      } }, PAT_CH[e], h("span", { class: "ix" }, String(i + 1))));
+  }
+}
+
+function renderPreview() {
+  const f = cur(), box = $("preview"); if (!f) return;
+  const chance = usesChance(f), fixed = f[F.SEED] > 0;
+  const d = new Distributor(chance ? (fixed ? cardSeed(f[F.SEED]) : cardSeed(previewSeed)) : 1);
+  const masks = []; for (let i = 0; i < 48; i++) masks.push(d.next(f));
+  box.replaceChildren();
+  for (let v = 0; v < 4; v++) {
+    const lane = h("div", { class: "lane l" + (v + 1) }, h("b", { class: "vn c" + (v + 1) }, VR[v]));
+    masks.forEach(m => lane.append(h("i", { class: (m >> v) & 1 ? "on" : m === 0 ? "rest" : "" })));
+    box.append(lane);
+  }
+  const ticks = h("div", { class: "ticks", "aria-hidden": "true" }, h("span"));
+  for (let i = 0; i < 48; i++) ticks.append(h("span", {}, i % 4 === 0 ? String(i + 1) : ""));
+  box.append(ticks);
+  $("previewNote").textContent = !chance ? "Every Play starts from the beginning of this, and so does Pulse In 2." :
+    fixed ? `Sequence ${f[F.SEED]}: the card plays exactly this every time.` : "One way it could come out; each Play is different.";
+  $("reroll").classList.toggle("hidden", !chance || fixed);
+}
+
+const TR_NAMES = { 0: "0", 12: "+12 (octave)", "-12": "−12 (octave)", 24: "+24 (2 octaves)", "-24": "−24 (2 octaves)", 7: "+7 (fifth)", "-7": "−7 (fifth)", 5: "+5 (fourth)", "-5": "−5 (fourth)" };
+function outputsFor(layout, pa) {
+  const g = pa === 0;
+  return layout === 0 ? ["CV Out 1" + (g ? " + Pulse Out 1" : ""), "CV Out 2" + (g ? " + Pulse Out 2" : ""), "Audio Out 1 (synth)", "Audio Out 2 (synth)"]
+    : ["CV Out 1" + (g ? " + Pulse Out 1" : ""), "CV Out 2" + (g ? " + Pulse Out 2" : ""), "Audio Out 1 (pitch only)", "Audio Out 2 (pitch only)"];
+}
+function renderVoices() {
+  const f = cur(), tb = $("voiceRows"); tb.replaceChildren();
+  const outs = outputsFor(glob ? glob.layout : 0, glob ? glob.pulseAssign : 0);
+  for (let v = 0; v < 4; v++) {
+    const tr = h("select", { "aria-label": `Voice ${v + 1} transpose` });
+    for (let s = -24; s <= 24; s++) tr.append(h("option", { value: s + 24, selected: f[F.TR + v] === s + 24 }, TR_NAMES[s] || (s > 0 ? "+" + s : "−" + -s)));
+    tr.addEventListener("change", () => setField(F.TR + v, +tr.value));
+    tb.append(h("tr", {}, h("td", { class: "v" }, h("span", { class: "vn c" + (v + 1) }, VR[v])), h("td", { class: "calc" }, outs[v]), h("td", {}, tr)));
+  }
+}
+function renderGate() {
+  const g = clamp(cur()[F.GATE], 0, 2);
+  document.querySelectorAll("#gateSection .radio").forEach(r => { const on = +r.dataset.g === g; r.classList.toggle("on", on); r.querySelector("input").checked = on; });
+}
+function renderSeed() {
+  const f = cur(), fixed = f[F.SEED] > 0;
+  $("seedSection").classList.toggle("hidden", !usesChance(f));
+  document.querySelectorAll("#seedSection .radio").forEach(r => { const on = (+r.dataset.s === 1) === fixed; r.classList.toggle("on", on); r.querySelector("input").checked = on; });
+  $("seedNum").value = fixed ? f[F.SEED] : "";
+  $("seedNum").disabled = !fixed;
+}
+function renderEditor() {
+  const f = cur(); if (!f) return;
+  $("edTitle").replaceChildren("Preset", h("span", { class: "rn" }, ROMAN[sel]), h("span", { class: "ar" }, `(${sel + 1})`));
+  const le = ledsEl(sel, true); le.id = "edLeds"; le.title = `On the card: ${ledWords(sel)}`; $("edLeds").replaceWith(le);
+  $("name").value = nameOf(f);
+  renderMode(); renderVoices(); renderGate(); renderSeed(); renderActivate();
+}
+
+// ---- globals ----
+const calMsg = [null, null], calBusy = [false, false];
+function segSet(id, v, disabled) { $(id).querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", String(+b.dataset.v === v)); b.disabled = !!disabled; }); }
+function renderGlobals() {
+  const g = glob; if (!g) return;
+  segSet("layoutSeg", g.layout); segSet("pulseAssign", g.pulseAssign); segSet("pulseMode", g.pulseMode);
+  $("layoutHelp").textContent = g.layout === 0
+    ? "Voices I and II on the CV Outs, each with its gate on a Pulse Out. Voices III and IV are played by the card's own little synth on the Audio Outs."
+    : "All four voices as pitch CV: I and II on the CV Outs, III and IV on the Audio Outs. With only two Pulse Outs, III and IV have no gate of their own: use them on sounds that are always on (they move only on their turn), or set the Pulse Outs to triggers.";
+  $("timbreRow").classList.toggle("hidden", g.layout !== 0); $("timbre").value = g.timbre;
+  $("calBox").classList.toggle("hidden", g.layout !== 1);
+  $("pulseAssignHelp").textContent = g.pulseAssign === 0 ? "Pulse Out 1 is Voice I's gate, Pulse Out 2 is Voice II's." :
+    "Pulse Out 1 fires (10 ms) on every note that sounds, whichever voice; Pulse Out 2 fires each time the hocket moves to another voice.";
+  $("pulseHelp").textContent = g.pulseMode === 0 ? "Clock: each pulse is a note, as from a sequencer's gate or clock. The pitch is read just after each pulse starts."
+    : "Keyboard gate: each key you press is a note, and so is a new key pressed while the gate is still held (legato playing).";
+  if (document.activeElement !== $("bpm") && document.activeElement !== $("bpmRange")) { $("bpm").value = g.bpm; $("bpmRange").value = g.bpm; }
+  renderCal();
+}
+function renderCal() {
+  if (!glob) return;
+  for (const ch of [0, 1]) {
+    const el = $("cal" + ch), b = document.querySelector(`[data-cal="${ch}"]`);
+    b.disabled = calBusy[ch] || state.running;
+    b.title = state.running ? "Stop the card (Z middle) first" : "";
+    const m = calMsg[ch];
+    el.replaceChildren(calBusy[ch] ? "Measuring… (about 4 s)" : m ? h("span", { class: m.ok ? "ok-mark" : "bad-mark" }, m.t) :
+      glob.ao[ch] ? h("span", { class: "ok-mark" }, "✓ calibrated") : h("span", { class: "bad-mark" }, "not yet calibrated — pitches will be roughly right only"));
+  }
+}
+
+// ---- static controls ----
+function initStatic() {
+  $("modeSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { setField(F.MODE, +b.dataset.v); renderMode(); renderSeed(); renderSlots(); }));
+  document.querySelectorAll("#gateSection input").forEach(r => r.addEventListener("change", () => { setField(F.GATE, +r.value); renderGate(); }));
+  document.querySelectorAll("#seedSection input[name=seed]").forEach(r => r.addEventListener("change", () => {
+    setField(F.SEED, +r.value === 1 ? (cur()[F.SEED] || Math.floor(Math.random() * 9999) + 1) : 0); renderSeed(); }));
+  $("seedNum").addEventListener("change", () => { setField(F.SEED, clamp(parseInt($("seedNum").value, 10) || 1, 1, 9999)); renderSeed(); });
+  $("reroll").addEventListener("click", () => { previewSeed = Math.floor(Math.random() * 9999) + 1; renderPreview(); });
+  $("name").addEventListener("input", () => {
+    const s = $("name").value.replace(/[^\x20-\x7E]/g, "").slice(0, NAME_LEN);
+    const f = cur(); for (let i = 0; i < NAME_LEN; i++) f[NAME_AT + i] = i < s.length ? s.charCodeAt(i) : 0;
+    queueSend(sel);
+  });
+  $("activateBtn").addEventListener("click", () => send(0x04, [sel]));
+  $("layoutSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => setGlobal(2, +b.dataset.v)));
+  $("pulseAssign").querySelectorAll("button").forEach(b => b.addEventListener("click", () => setGlobal(3, +b.dataset.v)));
+  $("pulseMode").querySelectorAll("button").forEach(b => b.addEventListener("click", () => setGlobal(1, +b.dataset.v)));
+  $("timbre").addEventListener("change", () => setGlobal(4, +$("timbre").value));
+  document.querySelectorAll("[data-cal]").forEach(b => b.addEventListener("click", () => {
+    const ch = +b.dataset.cal; calBusy[ch] = true; calMsg[ch] = null; renderCal(); send(0x08, [ch]);
+    setTimeout(() => { if (calBusy[ch]) { calBusy[ch] = false; calMsg[ch] = { ok: false, t: "No answer from the card." }; renderCal(); } }, 9000);
+  }));
+  const setBpm = v => { v = Math.max(20, Math.min(300, Math.round(v) || 120)); $("bpm").value = $("bpmRange").value = v;
+    clearTimeout(bpmTimer); bpmTimer = setTimeout(() => setGlobal(0, v), 150); };
+  $("bpmRange").addEventListener("input", () => setBpm(+$("bpmRange").value));
+  $("bpm").addEventListener("change", () => setBpm(+$("bpm").value));
+  $("connectBtn").addEventListener("click", connect);
+  $("inSel").addEventListener("change", () => { inPort = midi.inputs.get($("inSel").value) || null; info = null; attach(); });
+  $("outSel").addEventListener("change", () => { outPort = midi.outputs.get($("outSel").value) || null; info = null; attach(); });
+  $("exportBtn").addEventListener("click", () => {
+    const data = { format: "hocket-presets", version: 1, presets: presets.map(f => ({ name: nameOf(f), fields: f })) };
+    download(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }), "hocket-presets.json");
+  });
+  $("importBtn").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async () => {
+    const file = $("importFile").files[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.format !== "hocket-presets" || !Array.isArray(data.presets) || data.presets.length !== SLOTS) throw new Error("not a Hocket presets file");
+      data.presets.forEach((p, s) => { if (!Array.isArray(p.fields) || p.fields.length !== P_FIELDS) throw new Error("preset " + (s + 1) + " is damaged"); });
+      data.presets.forEach((p, s) => { presets[s] = p.fields.map(v => clamp(v, 0, 16383)); sendPreset(s); });
+      renderSlots(); renderEditor(); setMsg("Loaded " + file.name + " and sent it to the card.");
+    } catch (e) { setMsg("Couldn't load that file: " + e.message, true); }
+    $("importFile").value = "";
+  });
+  $("factoryBtn").addEventListener("click", () => { if (confirm("Replace all 12 presets on the card with the factory presets?")) send(0x09); });
+  initScore();
+}
+function download(blob, name) { const a = h("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); }
+
+// ---- the score ----
+// Five staves: the incoming line (Cantus), each note coloured by the voice that took it,
+// then Voices I-IV. Two ways to write it:
+//   Metric        in bars, with rests and ties, on a grid of steps worked out from the timing
+//                 of the incoming notes (after Canon's score)
+//   Proportional  time runs left to right in seconds; each note a lozenge on its staff
+// Pitches are spelled in the key the music is in (found from the notes, or chosen).
+const SC = { notes: [], ins: [], marks: [], open: [-1, -1, -1, -1], playing: false, t0: 0, lastT: 0, lastWall: 0, follow: true, scrollTo: 0, dirty: true,
+  view: "metric", stepVal: 8, ts: [4, 4], grid: 2, held: true, keyMode: "auto", tr: [0, 0, 0, 0], key: null, vfOk: typeof Vex !== "undefined", lastDraw: 0 };
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+function onScoreEvent(p) {
+  const type = p[0], v = p[1], note = (p[2] | (p[3] << 7)) - 8192, t = p[4] | (p[5] << 7) | (p[6] << 14) | (p[7] << 21);
+  SC.lastT = t; SC.lastWall = performance.now();
+  if (type === 5) {
+    const pr = presets[v];
+    Object.assign(SC, { notes: [], ins: [], marks: [], open: [-1, -1, -1, -1], playing: true, t0: t, follow: true, scrollTo: 0, key: null,
+      tr: pr ? [0, 1, 2, 3].map(k => clamp(pr[F.TR + k], 0, 48) - 24) : [0, 0, 0, 0] });
+    $("scoreStatus").textContent = `Transcribing — preset ${v + 1}${pr ? ", " + nameOf(pr) : ""}`; $("scoreFollow").textContent = "Pause";
+  }
+  else if (type === 6) { for (let k = 0; k < 4; k++) closeNote(k, t); SC.playing = false; SC.follow = false; SC.scrollTo = 1e12;
+    $("scoreStatus").textContent = SC.ins.length ? "Stopped. Drag the slider to look back through the take, or save it as MIDI." : "Stopped."; }
+  else if (!SC.playing) return;
+  else if (type === 1) { closeNote(v, t); SC.notes.push({ v, m: note, t0: t, t1: null }); SC.open[v] = SC.notes.length - 1; }
+  else if (type === 2) closeNote(v, t);
+  else if (type === 3) SC.ins.push({ m: note, t, mask: v });
+  else if (type === 7) SC.marks.push(t);
+  SC.dirty = true;
+}
+function closeNote(v, t) { const i = SC.open[v]; if (i >= 0) { SC.notes[i].t1 = t; SC.open[v] = -1; } }
+function nowMs() { return SC.playing ? SC.lastT + (performance.now() - SC.lastWall) : SC.lastT; }
+
+// ---- keys and spelling ----
+// The key is found from the incoming line by comparing how often each pitch class turns up
+// with the Krumhansl-Kessler profiles for all 24 major and minor keys. A key is used only when
+// it fits clearly; it then changes only when another key fits clearly better, so the
+// signature doesn't flicker. Each note is spelled by its degree in the key (in E minor the
+// leading note is D sharp, not E flat); voices transposed by other than octaves get their
+// own key, transposed with them.
+const KK_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+const KK_MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+const LETTERS = "CDEFGAB", NAT = [0, 2, 4, 5, 7, 9, 11];
+// tonic spellings by pitch class: [letter index, accidental]
+const MAJ_TONIC = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [3, 1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];   // C Db D Eb E F F# G Ab A Bb B
+const MIN_TONIC = [[0, 0], [0, 1], [1, 0], [2, -1], [2, 0], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0], [6, -1], [6, 0]];     // c c# d eb e f f# g g# a bb b
+// degree and alteration for each semitone above the tonic
+const MAJ_DEG = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [3, 1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];
+const MIN_DEG = [[0, 0], [1, -1], [1, 0], [2, 0], [2, 1], [3, 0], [3, 1], [4, 0], [5, 0], [5, 1], [6, 0], [6, 1]];
+const accTxt = a => a === 1 ? "#" : a === -1 ? "b" : a === 2 ? "##" : a === -2 ? "bb" : "";
+function makeKey(pc, minor) {
+  pc = ((pc % 12) + 12) % 12;
+  const [li, acc] = (minor ? MIN_TONIC : MAJ_TONIC)[pc];
+  const name = LETTERS[li] + accTxt(acc);
+  return { pc, minor, li, vf: name + (minor ? "m" : ""), label: name.replace("#", "♯").replace("b", "♭") + (minor ? " minor" : " major") };
+}
+const NO_KEY = { pc: 0, minor: false, li: 0, vf: "C", label: "none", none: true };
+function corr(a, b) {
+  const ma = a.reduce((s, x) => s + x, 0) / 12, mb = b.reduce((s, x) => s + x, 0) / 12;
+  let n = 0, da = 0, db = 0; for (let i = 0; i < 12; i++) { n += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; }
+  return da && db ? n / Math.sqrt(da * db) : 0;
+}
+function findKey() {
+  if (SC.keyMode === "none") return NO_KEY;
+  if (SC.keyMode !== "auto") { const [pc, mn] = SC.keyMode.split(":"); return makeKey(+pc, mn === "m"); }
+  const w = new Array(12).fill(0);
+  SC.ins.forEach(n => w[((n.m % 12) + 12) % 12]++);
+  if (SC.ins.length < 6) return SC.key || NO_KEY;
+  let best = null;
+  for (let pc = 0; pc < 12; pc++) for (const minor of [false, true]) {
+    const prof = minor ? KK_MIN : KK_MAJ, rot = w.map((_, i) => prof[(i - pc + 12) % 12]);
+    const r = corr(w, rot); if (!best || r > best.r) best = { r, pc, minor };
+  }
+  const cur = SC.key && !SC.key.none ? SC.key : null;
+  if (cur) {   // keep the current key unless another fits clearly better
+    const prof = cur.minor ? KK_MIN : KK_MAJ, rc = corr(w, w.map((_, i) => prof[(i - cur.pc + 12) % 12]));
+    if (best.r < rc + 0.05 || (best.pc === cur.pc && best.minor === cur.minor)) { SC.keyClarity = rc; return cur; }
+  }
+  SC.keyClarity = best.r;
+  return best.r >= 0.6 ? (SC.key = makeKey(best.pc, best.minor)) : (SC.key = NO_KEY);
+}
+function transposeKey(key, semis) {
+  if (key.none || semis % 12 === 0) return key;
+  return makeKey(key.pc + semis, key.minor);
+}
+// spell MIDI note m in key: {name: "d#", letter index, acc, oct} (name in VexFlow form)
+function spell(m, key) {
+  const pc = ((m % 12) + 12) % 12;
+  let li, acc;
+  if (key.none) { li = [0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6][pc]; acc = [0, 1, 0, -1, 0, 0, 1, 0, 1, 0, -1, 0][pc]; }   // C C# D Eb E F F# G G# A Bb B
+  else {
+    const [deg] = (key.minor ? MIN_DEG : MAJ_DEG)[(pc - key.pc + 12) % 12];
+    li = (key.li + deg) % 7;
+    acc = pc - NAT[li]; if (acc > 6) acc -= 12; if (acc < -6) acc += 12;
+  }
+  const oct = Math.floor((m - acc) / 12) - 1;
+  return { name: LETTERS[li].toLowerCase() + accTxt(acc), li, acc, oct };
+}
+function staffKeys() { const k = findKey(); return [k, ...SC.tr.map(t => transposeKey(k, t))]; }
+
+// ---- the step grid ----
+// The card sends times, not steps, so the steps are found from the incoming notes: the step is
+// the shortest common gap between notes, and each note lands a whole number of steps (or half
+// or quarter steps, as chosen) after the one before, following gradual changes of tempo.
+function timeline() {
+  const ins = SC.ins; if (!ins.length) return null;
+  const gaps = []; for (let i = 1; i < ins.length; i++) { const g = ins[i].t - ins[i - 1].t; if (g > 15) gaps.push(g); }
+  let step = 60000 / ((glob && glob.bpm) || 120);
+  if (gaps.length) {
+    const s = [...gaps].sort((a, b) => a - b), b0 = s[Math.floor(s.length * 0.1)];
+    const near = s.filter(x => x >= b0 * 0.75 && x <= b0 * 1.33); step = near[Math.floor(near.length / 2)];
+  }
+  const pos = [0], stepAt = [step]; let cur = step;
+  for (let i = 1; i < ins.length; i++) {
+    const g = ins[i].t - ins[i - 1].t, k = Math.max(1 / SC.grid, Math.round(g / cur * SC.grid) / SC.grid);
+    if (k >= 1 && Number.isInteger(k)) cur = cur * 0.85 + (g / k) * 0.15;
+    pos.push(pos[i - 1] + k); stepAt.push(cur);
+  }
+  return { pos, stepAt, step: cur };
+}
+function posAt(T, t) {               // position in steps of a time in ms
+  const ins = SC.ins; let lo = 0, hi = ins.length - 1;
+  if (t <= ins[0].t) return (t - ins[0].t) / T.stepAt[0];
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ins[mid].t <= t) lo = mid; else hi = mid - 1; }
+  return T.pos[lo] + (t - ins[lo].t) / T.stepAt[lo];
+}
+
+// ---- metric quantisation (1 tick = a 64th note), after Canon ----
+const DUR = [[64, "w"], [48, "hd"], [32, "h"], [24, "qd"], [16, "q"], [12, "8d"], [8, "8"], [6, "16d"], [4, "16"], [2, "32"], [1, "64"]];
+const UNDOT = { 48: 32, 24: 16, 12: 8, 6: 4 };
+const DOTTED = new Set([48, 24, 12, 6]);
+function meterInfo() {
+  const [num, den] = SC.ts, bar = num * 64 / den;
+  const compound = den === 8 && num % 3 === 0, beat = compound ? 24 : 64 / den;
+  return { num, den, bar, beat, compound, nb: Math.round(bar / beat) };
+}
+function noteFits(s, d, M) {
+  if (s + d > M.bar) return false;
+  const off = s % M.beat;
+  if (d < M.beat) return off + d <= M.beat && off % (UNDOT[d] || d) === 0;
+  if (off) return false;
+  const k = d / M.beat, half = M.bar / 2;
+  if (k === 1) return true;
+  if (M.nb % 2 === 0 && M.nb >= 4 && s < half && s + d > half && s !== 0) return false;
+  if (k === 1.5) return !M.compound;
+  if (k === 2) return M.nb % 2 === 1 || (s / M.beat) % 2 === 0;
+  if (k === 3) return s === 0 && M.nb <= 4;
+  if (k === 4) return s === 0 && M.nb === 4;
+  return false;
+}
+function restFits(s, d, M) {
+  if (s + d > M.bar) return false;
+  const off = s % M.beat;
+  if (d < M.beat) return off + d <= M.beat && off % d === 0 && !DOTTED.has(d);
+  if (off) return false;
+  const k = d / M.beat;
+  if (k === 1) return M.compound || !DOTTED.has(d);
+  if (k === 2) return M.nb % 2 === 0 && M.nb >= 4 && (s / M.beat) % 2 === 0;
+  return false;
+}
+function splitDur(s, len, fits, M) {
+  const out = [];
+  while (len > 0) {
+    let pick = 0;
+    for (const [d] of DUR) if (d <= len && fits(s, d, M)) { pick = d; break; }
+    if (!pick) pick = len >= 1 ? 1 : len;
+    out.push(pick); s += pick; len -= pick;
+  }
+  return out;
+}
+// staves of notes {s, e, m, col} in ticks, for the Cantus and the four voices
+function quantised(T) {
+  const cs = getComputedStyle(document.documentElement), c = n => cs.getPropertyValue(n).trim();
+  const vc = [c("--v1"), c("--v2"), c("--v3"), c("--v4")], gold = c("--gold"), faint = c("--faint"), ink = c("--ink");
+  const S = 64 / SC.stepVal, G = Math.max(1, Math.round(S / SC.grid));
+  const q = p => Math.max(0, Math.round(p * S / G) * G);
+  const nowP = posAt(T, nowMs()), nowTicks = q(nowP);
+  const staves = [[], [], [], [], []];
+  SC.ins.forEach((n, i) => {
+    const s = q(T.pos[i]), next = i + 1 < SC.ins.length ? q(T.pos[i + 1]) : (SC.playing ? Math.max(nowTicks, s + G) : s + S);
+    const single = n.mask && !(n.mask & (n.mask - 1));
+    staves[0].push({ s, e: Math.min(next, s + S), m: n.m, col: n.mask === 0 ? faint : single ? vc[Math.log2(n.mask)] : gold });
+  });
+  for (const n of SC.notes) {
+    const p0 = posAt(T, n.t0), s = q(p0);
+    let e;
+    if (n.t1 != null) { const p1 = posAt(T, n.t1); e = SC.held ? Math.max(q(p1), Math.ceil(p1 - p0 - 0.05) * S + s) : q(p1); }
+    else e = Math.max(nowTicks, s + G);
+    staves[n.v + 1].push({ s, e: Math.max(e, s + G), m: n.m, col: vc[n.v] });
+  }
+  staves.forEach(list => {
+    list.sort((a, b) => a.s - b.s);
+    for (let i = list.length - 1; i > 0; i--) if (list[i].s === list[i - 1].s) list.splice(i - 1, 1);
+    for (let i = 0; i + 1 < list.length; i++) if (list[i].e > list[i + 1].s) list[i].e = Math.max(list[i].s + 1, list[i + 1].s);
+  });
+  return { staves, nowTicks, barTicks: SC.ts[0] * 64 / SC.ts[1], stepTicks: S, ink };
+}
+function barEvents(list, b0, b1, settled) {
+  const out = []; let t = b0;
+  const rest = (a, z) => {
+    const lim = settled == null ? z : Math.max(a, Math.min(z, settled));
+    if (lim > a) out.push({ rest: true, start: a, len: lim - a });
+    if (z > lim) out.push({ ghost: true, start: lim, len: z - lim });
+  };
+  for (const n of list) {
+    if (n.e <= b0 || n.s >= b1) continue;
+    const s = Math.max(n.s, b0), e = Math.min(n.e, b1);
+    if (s > t) rest(t, s);
+    out.push({ start: s, len: e - s, m: n.m, col: n.col, tieIn: n.s < b0, tieOut: n.e > b1 });
+    t = e;
+  }
+  if (t < b1) rest(t, b1);
+  return out;
+}
+function barItems(list, b, B, M, settled) {
+  const b0 = b * B, items = [];
+  const evs = barEvents(list, b0, b0 + B, settled);
+  if (evs.length === 1 && evs[0].rest) return [{ t: "R", d: B }];
+  for (const ev of evs) {
+    const parts = splitDur(ev.start - b0, ev.len, ev.rest || ev.ghost ? restFits : noteFits, M);
+    parts.forEach((d, k) => items.push({ t: ev.ghost ? "g" : ev.rest ? "r" : "n", d, m: ev.m, col: ev.col,
+      tieFromPrev: !ev.rest && !ev.ghost && (k > 0 || ev.tieIn), tieToNext: !ev.rest && !ev.ghost && (k < parts.length - 1 || ev.tieOut) }));
+  }
+  return items;
+}
+function buildBar(VF, items, clef, key, M) {
+  const notes = [], ties = [];
+  let prevNote = null, prevWasNote = false;
+  for (const it of items) {
+    if (it.t === "R") { notes.push(new VF.StaveNote({ clef, keys: [clef === "bass" ? "f/3" : "d/5"], duration: "wr", align_center: true })); prevWasNote = false; continue; }
+    const dur = DUR.find(x => x[0] === it.d)[1];
+    let n;
+    if (it.t === "g") n = new VF.GhostNote({ duration: dur });
+    else if (it.t === "r") n = new VF.StaveNote({ clef, keys: [clef === "bass" ? "d/3" : "b/4"], duration: dur.replace("d", "") + (dur.endsWith("d") ? "dr" : "r") });
+    else { const sp = spell(it.m, key); n = new VF.StaveNote({ clef, keys: [`${sp.name}/${sp.oct}`], duration: dur, auto_stem: true });
+      n.setStyle({ fillStyle: it.col, strokeStyle: it.col }); }
+    if (it.t !== "g" && dur.endsWith("d")) VF.Dot.buildAndAttach([n], { all: true });
+    if (it.t === "n") {
+      if (it.tieFromPrev) ties.push(new VF.StaveTie({ first_note: prevWasNote ? prevNote : null, last_note: n, first_indices: [0], last_indices: [0] }));
+      prevNote = n;
+    }
+    prevWasNote = it.t === "n" && it.tieToNext;
+    notes.push(n);
+  }
+  const last = items[items.length - 1];
+  if (last && last.t === "n" && last.tieToNext) ties.push(new VF.StaveTie({ first_note: prevNote, last_note: null, first_indices: [0], last_indices: [0] }));
+  const voice = new VF.Voice({ num_beats: M.num, beat_value: M.den }).setMode(VF.Voice.Mode.SOFT);
+  voice.addTickables(notes);
+  try { VF.Accidental.applyAccidentals([voice], key.vf); } catch (e) {}
+  const beams = VF.Beam.generateBeams(notes.filter(n => n instanceof VF.StaveNote), { beam_rests: false, maintain_stem_directions: false,
+    groups: [M.compound ? new VF.Fraction(3, 8) : M.den >= 8 ? new VF.Fraction(2, M.den) : new VF.Fraction(1, M.den)] });
+  return { voice, ties, beams };
+}
+function clefFor(list) { const ms = list.map(n => n.m).sort((a, b) => a - b); return ms.length && ms[Math.floor(ms.length / 2)] < 60 ? "bass" : "treble"; }
+function inkColours() { const cs = getComputedStyle(document.documentElement); return { ink: cs.getPropertyValue("--ink").trim(), rub: cs.getPropertyValue("--rubric").trim(), soft: cs.getPropertyValue("--ink-soft").trim(),
+  vc: ["--v1", "--v2", "--v3", "--v4"].map(v => cs.getPropertyValue(v).trim()) }; }
+function labelStaves(svg, ys, col) {
+  ["Cantus", ...VR].forEach((name, i) => {
+    const t = el("text", { x: 4, y: ys[i] + 5, fill: i ? col.vc[i - 1] : col.ink, "font-size": i ? 17 : 13, "font-family": "IM Fell English SC, serif" });
+    t.textContent = name; svg.append(t);
+  });
+}
+function renderMetric(box, T) {
+  const VF = Vex.Flow, col = inkColours(), keys = staffKeys(), M = meterInfo();
+  const Q = quantised(T), W = Math.max(320, box.clientWidth || 900), LEFT = 58, avail = W - LEFT - 100;
+  const nBars = Math.max(1, Math.floor(avail / (W < 600 ? 200 : 250))), barW = avail / nBars;   // as many bars as fit, stretched to fill
+  const totalBars = Math.max(1, Math.ceil((Q.nowTicks + 1) / Q.barTicks));
+  const maxFirst = Math.max(0, totalBars - nBars);
+  const firstBar = SC.follow ? maxFirst : Math.max(0, Math.min(maxFirst, Math.round(SC.scrollTo)));
+  const lastBar = Math.min(totalBars - 1, firstBar + nBars - 1);
+  SC.scrollUnits = { max: maxFirst, value: firstBar };
+  const staffGap = 88, H = 30 + 5 * staffGap;
+  const r = new VF.Renderer(box, VF.Renderer.Backends.SVG); r.resize(W, H);
+  const ctx = r.getContext(); ctx.setFillStyle(col.ink); ctx.setStrokeStyle(col.ink);
+  const clefs = Q.staves.map(clefFor);
+  let x = LEFT; const ys = [];
+  for (let b = firstBar; b <= lastBar; b++) {
+    const first = b === firstBar, w = barW + (first ? 90 : 0);
+    const staves = [], voices = [], ties = [], beams = [];
+    for (let v = 0; v < 5; v++) {
+      const st = new VF.Stave(x, 20 + v * staffGap, w);
+      if (first) { st.addClef(clefs[v]).addKeySignature(keys[v].vf); if (b === 0) st.addTimeSignature(`${M.num}/${M.den}`); }
+      st.setContext(ctx); staves.push(st);
+      if (first) ys[v] = st.getYForLine(2);
+      const b0 = b * Q.barTicks, curBar = SC.playing && b === Math.floor(Q.nowTicks / Q.barTicks);
+      const settled = curBar ? b0 + Math.floor((Q.nowTicks - b0) / M.beat) * M.beat : null;
+      const bb = buildBar(VF, barItems(Q.staves[v], b, Q.barTicks, M, settled), clefs[v], keys[v], M);
+      voices.push(bb.voice); ties.push(...bb.ties); beams.push(...bb.beams);
+    }
+    const fmt = new VF.Formatter(); voices.forEach(vc => fmt.joinVoices([vc]));
+    const startX = Math.max(...staves.map(s => s.getNoteStartX()));
+    staves.forEach(s => s.setNoteStartX(startX));
+    fmt.format(voices, x + w - startX - 14);
+    staves.forEach((s, v) => { s.draw(); voices[v].draw(ctx, s); });
+    beams.forEach(bm => bm.setContext(ctx).draw());
+    ties.forEach(t => { try { t.setContext(ctx).draw(); } catch (e) {} });
+    ctx.save(); ctx.setFont("EB Garamond", 12, "italic"); ctx.setFillStyle(col.soft); ctx.fillText(String(b + 1), x + (first ? 92 : 2), 14); ctx.restore();
+    if (SC.playing && b === Math.floor(Q.nowTicks / Q.barTicks)) {
+      const fx = startX + (x + w - 14 - startX) * ((Q.nowTicks % Q.barTicks) / Q.barTicks);
+      ctx.save(); ctx.setStrokeStyle(col.rub); ctx.setLineWidth(1.5); ctx.beginPath(); ctx.moveTo(fx, 20); ctx.lineTo(fx, 20 + 5 * staffGap - 30); ctx.stroke(); ctx.restore();
+    }
+    x += w;
+  }
+  labelStaves(box.querySelector("svg"), ys, col);
+}
+function renderProportional(box, T) {
+  const W = Math.max(300, box.clientWidth), LANE = 74, H = LANE * 5 + 22, LEFT = 64;
+  const col = inkColours(), cs = getComputedStyle(document.documentElement), faint = cs.getPropertyValue("--faint").trim(), gold = cs.getPropertyValue("--gold").trim();
+  const ink = col.ink, soft = col.soft, vc = col.vc, keys = staffKeys();
+  const span = +$("zoom").value, now = nowMs();
+  const end = SC.follow ? Math.max(now, SC.t0 + span * 0.85) : Math.min(SC.scrollTo, now);
+  const tEnd = end + span * 0.08, tStart = tEnd - span;
+  SC.scrollUnits = { min: SC.t0 + span * 0.9, max: Math.max(SC.t0 + span * 0.9, now), value: end, ms: true };
+  const X = t => LEFT + (t - tStart) / span * (W - LEFT - 8);
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Live score" });
+  const MID = 4 * 7 + 6;                                   // B4, the middle line of a treble staff, in letter steps
+  for (let s = Math.ceil((tStart - SC.t0) / 1000); SC.t0 + s * 1000 <= tEnd; s++) {
+    const x = X(SC.t0 + s * 1000); if (x < LEFT) continue;
+    svg.append(el("line", { x1: x, x2: x, y1: 4, y2: H - 18, stroke: faint, "stroke-opacity": .25 }));
+    const t = el("text", { x: x - 3, y: H - 5, fill: soft, "font-size": 11, "font-family": "EB Garamond, serif" }); t.textContent = s + "″"; svg.append(t);
+  }
+  for (const m of SC.marks) { const x = X(m); if (x >= LEFT && x <= W) svg.append(el("line", { x1: x, x2: x, y1: 4, y2: H - 18, stroke: gold, "stroke-width": 2, "stroke-dasharray": "4 3" })); }
+  const ys = [];
+  for (let li = 0; li < 5; li++) {
+    const mid = 4 + li * LANE + LANE / 2; ys.push(mid);
+    for (let k = -2; k <= 2; k++) svg.append(el("line", { x1: LEFT - 6, x2: W - 4, y1: mid + k * 6, y2: mid + k * 6, stroke: ink, "stroke-opacity": .35, "stroke-width": .8 }));
+  }
+  labelStaves(svg, ys, col);
+  const place = (m, lane) => {
+    const sp = spell(m, keys[lane]); let st = sp.oct * 7 + sp.li - MID;
+    const off = st > 12 ? "8va" : st < -12 ? "8vb" : ""; if (st > 12) st -= 7; if (st < -12) st += 7; st = Math.max(-14, Math.min(14, st));
+    return { st, off, acc: sp.acc };
+  };
+  const head = (x, m, lane, fill, hollow) => {
+    const mid = ys[lane], { st, off, acc } = place(m, lane), y = mid - st * 3;
+    for (let l = 6; l <= Math.abs(st); l += 2) svg.append(el("line", { x1: x - 8, x2: x + 8, y1: mid - Math.sign(st) * l * 3, y2: mid - Math.sign(st) * l * 3, stroke: ink, "stroke-opacity": .5 }));
+    svg.append(el("path", { d: `M${x - 5} ${y} L${x} ${y - 4} L${x + 5} ${y} L${x} ${y + 4} Z`, fill: hollow ? "none" : fill, stroke: fill, "stroke-width": 1.3 }));
+    const sym = { 1: "♯", "-1": "♭", 2: "𝄪", "-2": "𝄫" }[acc];
+    if (sym) { const a = el("text", { x: x - 14, y: y + 4, fill, "font-size": 13, "font-family": "EB Garamond, serif" }); a.textContent = sym; svg.append(a); }
+    if (off) { const a = el("text", { x: x - 6, y: st > 0 ? y - 8 : y + 15, fill: soft, "font-size": 9, "font-style": "italic", "font-family": "EB Garamond, serif" }); a.textContent = off; svg.append(a); }
+  };
+  for (const n of SC.ins) {
+    const x = X(n.t); if (x < LEFT - 4 || x > W) continue;
+    const single = n.mask && !(n.mask & (n.mask - 1));
+    head(x, n.m, 0, n.mask === 0 ? faint : single ? vc[Math.log2(n.mask)] : gold, n.mask === 0);
+  }
+  for (const n of SC.notes) {
+    const t1 = n.t1 == null ? now : n.t1; if (X(t1) < LEFT || X(n.t0) > W) continue;
+    const x0 = Math.max(LEFT, X(n.t0)), x1 = Math.min(W - 4, X(t1)), { st } = place(n.m, n.v + 1);
+    svg.append(el("line", { x1: x0, x2: Math.max(x0, x1), y1: ys[n.v + 1] - st * 3, y2: ys[n.v + 1] - st * 3, stroke: vc[n.v], "stroke-width": 3, "stroke-opacity": .45, "stroke-linecap": "round" }));
+    if (X(n.t0) >= LEFT) head(X(n.t0), n.m, n.v + 1, vc[n.v], false);
+  }
+  box.replaceChildren(svg);
+}
+function drawScore() {
+  const box = $("scoreBox"); SC.lastDraw = performance.now();
+  const metric = SC.view === "metric" && SC.vfOk;
+  $("metricOpts").classList.toggle("hidden", !metric); $("propOpts").classList.toggle("hidden", metric);
+  if (!SC.ins.length) {
+    box.replaceChildren(h("p", { class: "msg", style: "padding:30px 10px;text-align:center" },
+      info ? "Press play on the card (Z up) and the hocket is written out here." : "Connect the card to see the hocket written out here."));
+    $("scoreKeyNote").textContent = ""; updateScroll(); return;
+  }
+  const T = timeline();
+  box.replaceChildren();
+  if (metric) renderMetric(box, T); else renderProportional(box, T);
+  const k = staffKeys()[0];
+  $("scoreKeyNote").textContent = (k.none ? (SC.keyMode === "none" ? "No key: accidentals only." : "No clear key yet: accidentals only.") : `Key: ${k.label}${SC.keyMode === "auto" ? " (from the notes)" : ""}.`) +
+    (SC.tr.some(t => t % 12) && !k.none ? " Transposed voices have their own key signatures." : "") +
+    (metric ? ` 1 step ≈ ${Math.round(T.step)} ms.` : "") + (SC.view === "metric" && !SC.vfOk ? " (Metric notation needs the internet to load; showing proportional.)" : "");
+  updateScroll();
+}
+function updateScroll() {
+  const sl = $("scoreScroll"), u = SC.scrollUnits;
+  if (!u || !SC.ins.length) { sl.disabled = true; return; }
+  sl.min = u.ms ? u.min : 0; sl.max = u.max; sl.step = u.ms ? 10 : 1; sl.disabled = u.max <= (u.ms ? u.min : 0);
+  if (SC.follow || !SC.playing) sl.value = u.value;
+}
+function initScore() {
+  $("scoreFollow").addEventListener("click", () => { SC.follow = !SC.follow;
+    if (!SC.follow) SC.scrollTo = SC.scrollUnits ? SC.scrollUnits.value : 0; $("scoreFollow").textContent = SC.follow ? "Pause" : "Follow"; SC.dirty = true; });
+  $("scoreScroll").addEventListener("input", () => { SC.follow = false; SC.scrollTo = +$("scoreScroll").value; $("scoreFollow").textContent = "Follow"; SC.dirty = true; });
+  $("scoreClear").addEventListener("click", () => { Object.assign(SC, { notes: [], ins: [], marks: [], open: [-1, -1, -1, -1], key: null }); SC.dirty = true; });
+  $("scoreMidi").addEventListener("click", saveMidi);
+  $("scoreView").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    SC.view = b.dataset.v; SC.follow = true; $("scoreFollow").textContent = "Pause";
+    $("scoreView").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); SC.dirty = true; }));
+  const keySel = $("keySel");
+  [0, 7, 2, 9, 4, 11, 6, 5, 10, 3, 8, 1].forEach(pc => keySel.append(h("option", { value: pc + ":M" }, makeKey(pc, false).label)));
+  [9, 4, 11, 6, 1, 8, 2, 7, 0, 5, 10, 3].forEach(pc => keySel.append(h("option", { value: pc + ":m" }, makeKey(pc, true).label)));
+  $("zoom").addEventListener("change", () => SC.dirty = true);
+  $("stepVal").addEventListener("change", () => { SC.stepVal = +$("stepVal").value; SC.dirty = true; });
+  $("tsSel").addEventListener("change", () => { SC.ts = $("tsSel").value.split("/").map(Number); SC.dirty = true; });
+  $("gridSel").addEventListener("change", () => { SC.grid = +$("gridSel").value; SC.dirty = true; });
+  $("heldSel").addEventListener("change", () => { SC.held = $("heldSel").value === "1"; SC.dirty = true; });
+  keySel.addEventListener("change", () => { SC.keyMode = keySel.value; SC.key = null; SC.dirty = true; });
+  new ResizeObserver(() => SC.dirty = true).observe($("scoreBox"));
+  const frame = () => {
+    // proportional moves every frame; the engraved view is redrawn on each event and a few times a second
+    const due = SC.view === "metric" ? performance.now() - SC.lastDraw > 250 : true;
+    if (SC.dirty || (SC.playing && due)) { SC.dirty = false; try { drawScore(); } catch (e) { console.error(e); } }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+function saveMidi() {
+  if (!SC.notes.length) { setMsg("Nothing to save yet: play something first.", true); return; }
+  const PPQ = 480, tick = ms => Math.round(ms * PPQ / 500);        // 120 BPM
+  const vlq = n => { const b = [n & 0x7F]; while ((n >>= 7)) b.unshift((n & 0x7F) | 0x80); return b; };
+  const str = s => [...s].map(c => c.charCodeAt(0));
+  const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255], u16 = n => [(n >> 8) & 255, n & 255];
+  const chunk = (id, data) => [...str(id), ...u32(data.length), ...data];
+  const tracks = [chunk("MTrk", [0, 0xFF, 0x51, 3, 0x07, 0xA1, 0x20, 0, 0xFF, 0x2F, 0])];
+  const tEnd = SC.notes.reduce((a, n) => Math.max(a, n.t1 ?? n.t0), 0);
+  for (let v = 0; v < 4; v++) {
+    const evs = [];
+    for (const n of SC.notes.filter(n => n.v === v)) { evs.push([tick(n.t0 - SC.t0), 1, n.m]); evs.push([tick((n.t1 ?? tEnd) - SC.t0), 0, n.m]); }
+    evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const nm = str("Voice " + VR[v]), d = [0, 0xFF, 0x03, ...vlq(nm.length), ...nm];
+    let last = 0;
+    for (const [t, on, m] of evs) { d.push(...vlq(Math.max(0, t - last)), (on ? 0x90 : 0x80) | v, m & 127, on ? 100 : 0); last = Math.max(last, t); }
+    d.push(0, 0xFF, 0x2F, 0);
+    tracks.push(chunk("MTrk", d));
+  }
+  const bytes = [...chunk("MThd", [...u16(1), ...u16(5), ...u16(PPQ)]), ...tracks.flat()];
+  download(new Blob([new Uint8Array(bytes)], { type: "audio/midi" }), "hocket.mid");
+}
+
+initStatic();
+renderSlots();
+</script>
+</body>
+</html>
