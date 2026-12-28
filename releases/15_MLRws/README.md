@@ -6,7 +6,7 @@ MLRws is a remix of the classic MLR [grid](https://monome.org/docs/grid/)-based 
 
 MLRws is my own six-track, grid-optional spin on MLR that works within the constraints of the Workshop Computer and also gave me an oppotunity to demonstrate a few things that I hadn't tried yet on the Computer and provide example code for these things, namely:
 
-If you do not have a monome grid, a **Novation Launchpad Mini MK3** plugged into the front USB-C works directly. It gets the compact 8x8 layout, with dedicated CUT, TRACK and RECALLS pages and colour-coded controls. No norns or gridproxy is needed.
+If you do not have a monome grid, a **Novation Launchpad** (Mini MK3, X, Pro MK3 or MK2) plugged into the front USB-C works directly. It gets the compact 8x8 layout, with dedicated CUT, TRACK and RECALLS pages and colour-coded controls. No norns or gridproxy is needed.
 
 - Sample storage, recording, and playback using the on-card flash. This allows busting out of those goldfish-style time limits.
 
@@ -17,7 +17,8 @@ If you do not have a monome grid, a **Novation Launchpad Mini MK3** plugged into
 ## What's new in 1.3.2
 
 - The scene loader now skips correctly past patterns or recalls longer than the current limit.
-- The Launchpad has its own interface, and is only detected as a Novation USB MIDI device. Monome-style grids of any size, including 8x8, work exactly as they did in 1.2.2.
+- **Launchpad X, Pro MK3 and MK2** are supported as well as the Mini MK3. These three follow Novation's documentation but have not been tried on real hardware yet, so please report how they behave.
+- The Launchpad has its own interface, used only when one of those Launchpads is connected. Other Novation devices are ignored. Monome-style grids of any size, including 8x8, work exactly as they did in 1.2.2.
 - The monome event queue is back to its original 128 entries.
 
 ## What's new in 1.3.1
@@ -75,9 +76,9 @@ The primary mode of MLRws is USB host with a grid device connected. This mode wi
 
 Note that the Workshop Computer determines whether it is in USB Host or USB Device mode when the module powers-on. so you may need to power-cycle your system to get into USB Host mode so that Computer can communicate with your grid.
 
-### Launchpad Mini MK3 (USB host)
+### Launchpad (USB host)
 
-A Novation Launchpad Mini MK3 plugged directly into the front USB-C port works without a monome grid, norns, or gridproxy. MLRws switches it to Programmer mode and uses the compact 8x8 layout described in the [Launchpad 8x8 guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md). The top row selects the TRACK, CUT and RECALLS pages; TRACK edits one selected track at a time with that track's own scrub strip on the bottom row, and RECALLS holds the four recall slots plus a live six-track overview. The Launchpad's top-row buttons mirror the grid header, its right-hand column is a dedicated master-volume fader on every page, and the controls are colour-coded by task.
+A Novation Launchpad Mini MK3, X, Pro MK3 or MK2 plugged directly into the front USB-C port works without a monome grid, norns, or gridproxy. MLRws switches it to Programmer mode (Session layout on a MK2) and uses the compact 8x8 layout described in the [Launchpad 8x8 guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md). The top row selects the TRACK, CUT and RECALLS pages; TRACK edits one selected track at a time with that track's own scrub strip on the bottom row, and RECALLS holds the four recall slots plus a live six-track overview. The Launchpad's top-row buttons mirror the grid header, its right-hand column is a dedicated master-volume fader on every page, and the controls are colour-coded by task.
 
 As with a grid, the Computer chooses USB host mode at power-on, so plug the Launchpad in and power-cycle (or press Reset on the Computer) if it does not appear.
 

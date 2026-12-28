@@ -1,5 +1,7 @@
 /**
- * LaunchpadGrid.h — Novation Launchpad Mini MK3 backend for MLRws.
+ * LaunchpadGrid.h — Novation Launchpad backend for MLRws.
+ *
+ * Supports the Launchpad Mini MK3, X, Pro MK3 and MK2 (see kModels).
  *
  * Presents the Launchpad's 8x8 grid as an 8x8 monome-style grid:
  *   - pads 11..88, bottom-left to top-right
@@ -7,7 +9,7 @@
  *   - the right column mirrors virtual row 7 (master volume)
  *   - the logo LED lights while the Launchpad is ready
  *
- * The Launchpad is put into Programmer mode, so every pad is a note, every
+ * The Launchpad is put into Programmer mode (Session layout on a MK2), so every pad is a note, every
  * button is a CC and every LED is ours.  LED frames are RGB SysEx and only
  * changed LEDs are sent.
  */
@@ -19,6 +21,8 @@
 #include <string.h>
 
 #include "GridColor.h"
+
+struct LaunchpadModel;
 
 class LaunchpadGrid
 {
@@ -39,7 +43,7 @@ public:
 	bool supportsLevels() const { return true; }
 
 	/* ---- host callbacks (core 1) ---- */
-	void on_mount(uint8_t dev_addr, uint16_t tx_cables);
+	void on_mount(uint8_t dev_addr, uint16_t pid, uint16_t tx_cables);
 	void on_unmount(uint8_t dev_addr);
 	void on_rx();
 
@@ -127,6 +131,7 @@ private:
 
 	volatile bool ready_ = false;
 	volatile uint8_t dev_addr_ = 0;
+	const LaunchpadModel *model_ = nullptr;
 	uint8_t tx_cable_ = 0;
 	uint8_t tx_cables_ = 1;
 	bool cable_confirmed_ = false;

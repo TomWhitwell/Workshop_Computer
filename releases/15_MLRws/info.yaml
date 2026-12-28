@@ -29,7 +29,7 @@ uf2:
 summary: |
   MLRws is a six-track sample-cutting instrument with grid, Launchpad, and gridless workflows. It supports
   on-card sample storage, recording/playback, and USB host interaction with a monome grid or a Novation
-  Launchpad Mini MK3 in Programmer mode. In gridless mode, Main/X/Y plus switch manage track selection,
+  Launchpad (Mini MK3, X, Pro MK3 or MK2). In gridless mode, Main/X/Y plus switch manage track selection,
   level/speed/start-position/radiate behavior, while pulse/CV I/O provides reset/clocking and CV
   envelope/pitch triggers.
 
@@ -217,9 +217,9 @@ host:
     - name: monome grid (USB host)
       role: controller
       description: A grid plugged straight into the USB-C port at power-on.
-    - name: Novation Launchpad Mini MK3 (USB host)
+    - name: Novation Launchpad (USB host)
       role: controller
-      description: "A Launchpad Mini MK3 plugged straight into the USB-C port at power-on; MLRws switches it to Programmer mode and uses the compact 8x8 layout."
+      description: "A Launchpad Mini MK3, X, Pro MK3 or MK2 plugged straight into the USB-C port at power-on; MLRws sets it up and uses the compact 8x8 layout."
     - name: Grid proxy (USB device workflow)
       role: controller
       description: A norns running gridproxy passes its grid through.

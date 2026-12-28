@@ -192,11 +192,9 @@ static uint8_t s_rx_ff_store[MIDIH_MAX_DEVICES][CFG_TUH_MIDI_RX_BUFSIZE];
 static uint8_t s_tx_ff_store[MIDIH_MAX_DEVICES][CFG_TUH_MIDI_TX_BUFSIZE];
 static midi_stream_t s_stream_store[MIDIH_MAX_DEVICES][MIDIH_STATIC_CABLES];
 
-/* Only claim Novation devices. A grid that also exposes a MIDI port must be
- * left entirely to the CDC (monome) driver. */
-#ifndef USB_MIDI_HOST_VID
-#define USB_MIDI_HOST_VID 0x1235
-#endif
+/* Only claim supported Launchpads (LaunchpadGrid.cpp). A grid that also exposes
+ * a MIDI port must be left entirely to the CDC (monome) driver. */
+extern bool usb_midi_host_accept_device(uint16_t vid, uint16_t pid);
 
 static midih_interface_t *get_midi_host(uint8_t dev_addr)
 {
@@ -361,7 +359,7 @@ MIDIH_OPEN_RETURN_TYPE MIDIH_IN_FLASH midih_open(uint8_t rhport, uint8_t dev_add
 	(void)rhport;
 
 	uint16_t vid = 0, pid = 0;
-	TU_VERIFY(tuh_vid_pid_get(dev_addr, &vid, &pid) && vid == USB_MIDI_HOST_VID, 0);
+	TU_VERIFY(tuh_vid_pid_get(dev_addr, &vid, &pid) && usb_midi_host_accept_device(vid, pid), 0);
 
 	uint8_t const *config_end = (uint8_t const *)desc_itf + max_len;
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);

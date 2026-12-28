@@ -1,7 +1,8 @@
-# MLRws — Launchpad Mini MK3 quick guide
+# MLRws — Launchpad quick guide
 
 This guide describes the dedicated 8×8 interface built for MLRws on the
-**Novation Launchpad Mini MK3**. It is separate from the main MLRws
+**Novation Launchpad Mini MK3**. The Launchpad X, Pro MK3 and MK2 use the same
+layout. It is separate from the main MLRws
 documentation and covers only the compact layout, its colours and its
 gestures. It is used only when a Launchpad is connected: monome-style grids of
 any size, including 8×8, keep the layout in the [grid docs](grid.md).
@@ -14,7 +15,8 @@ any size, including 8×8, keep the layout in the [grid docs](grid.md).
 - The **top pad row** is the shared page row. The **bottom pad row** is row 7.
 - The Launchpad's **8 round buttons above the grid** mirror the top pad row.
 - The **8 round buttons on the right** are an independent master-volume fader on every page: bottom = silent, top = full.
-- MLRws switches the Launchpad to Programmer mode automatically.
+- MLRws switches the Launchpad to Programmer mode automatically (Session layout on a MK2).
+- On a Pro MK3 the left-hand and bottom buttons are not used.
 
 ## Three tools, three jobs
 

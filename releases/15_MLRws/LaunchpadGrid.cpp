@@ -1,12 +1,14 @@
 /**
- * LaunchpadGrid.cpp — Novation Launchpad Mini MK3 backend for MLRws.
+ * LaunchpadGrid.cpp — Novation Launchpad backend for MLRws.
  *
  * USB side: usb_midi_host (rppicomidi, MIT) as a TinyUSB application driver.
- * Device side: Launchpad Mini MK3 in Programmer mode.
+ * Device side: Launchpad Mini MK3, X and Pro MK3 in Programmer mode, and the
+ * Launchpad MK2 in its Session layout.  Message formats follow Novation's
+ * Programmer's Reference Manuals.
  *
- * The Mini MK3 exposes two MIDI ports; port 2 (cable 1) is the standard MIDI
- * port that accepts Programmer-mode SysEx.  If only one cable is reported we
- * fall back to cable 0.
+ * The Mini MK3 and X expose two MIDI ports; port 2 (cable 1) is the standard
+ * MIDI port that accepts Programmer-mode SysEx.  If only one cable is reported
+ * we fall back to cable 0.  The Pro MK3 has three, and MIDI comes first.
  */
 
 #include "LaunchpadGrid.h"
@@ -62,16 +64,32 @@ inline uint8_t color_rgb(GridColor color, uint8_t channel, uint8_t level)
 	return (uint8_t)(((uint16_t)kPalette[c][channel] * (uint16_t)level) / 15u);
 }
 
-/* Novation USB vendor ID.  Accept every Novation MIDI device for now: the
- * Mini MK3 has several product-ID variants, and the Programmer-mode header
- * is harmless to the other Launchpads. */
-bool is_novation_midi(uint16_t vid, uint16_t pid)
-{
-	(void)pid;
-	return vid == 0x1235;
-}
-
 } // namespace
+
+struct LaunchpadModel {
+	uint16_t pid;           /* first of 16: the user can set a device ID of 1-16 */
+	uint8_t  sysex_id;      /* model byte in F0 00 20 29 02 xx */
+	uint8_t  cable;         /* port that carries pads and LEDs */
+	bool     follow_cable;  /* two-port models: use the port the pads arrive on */
+	bool     mk2;           /* older LED message, layout command and top-row CCs */
+	bool     brightness;    /* documents the global brightness message */
+};
+
+/* Any other Novation product (keyboards, older Launchpads) is ignored. */
+static constexpr LaunchpadModel kModels[] = {
+	{ 0x0113, 0x0D, 1, true,  false, true  },  /* Mini MK3 */
+	{ 0x0103, 0x0C, 1, true,  false, true  },  /* X */
+	{ 0x0123, 0x0E, 0, false, false, false },  /* Pro MK3: port 2 is its DIN socket */
+	{ 0x0069, 0x18, 0, false, true,  false },  /* MK2 */
+};
+
+static const LaunchpadModel * LP_CORE1_FLASH find_model(uint16_t vid, uint16_t pid)
+{
+	if (vid != 0x1235) return nullptr;
+	for (const LaunchpadModel &m : kModels)
+		if (pid >= m.pid && pid < m.pid + 16u) return &m;
+	return nullptr;
+}
 
 /* The USB host callbacks are C symbols; there is one Launchpad at a time. */
 static LaunchpadGrid *g_launchpad = nullptr;
@@ -116,14 +134,15 @@ void LaunchpadGrid::reset_state()
 	config_pending_ = false;
 }
 
-void LP_CORE1_FLASH LaunchpadGrid::on_mount(uint8_t dev_addr, uint16_t tx_cables)
+void LP_CORE1_FLASH LaunchpadGrid::on_mount(uint8_t dev_addr, uint16_t pid, uint16_t tx_cables)
 {
 	if (dev_addr_ != 0) return;  /* one Launchpad at a time */
+	model_ = find_model(0x1235, pid);
+	if (!model_) return;
 
 	dev_addr_ = dev_addr;
 	tx_cables_ = (tx_cables > 0) ? (uint8_t)tx_cables : 1;
-	/* Port 2 (cable 1) is the standard MIDI port on a Mini MK3. */
-	tx_cable_ = (tx_cables_ > 1) ? 1 : 0;
+	tx_cable_ = (model_->cable < tx_cables_) ? model_->cable : 0;
 	cable_confirmed_ = false;
 	reset_pending_ = true;
 	ready_ = false;
@@ -170,11 +189,14 @@ void LaunchpadGrid::push_event(uint8_t x, uint8_t y, uint8_t z)
 
 void LP_CORE1_FLASH LaunchpadGrid::handle_note(uint8_t note, bool down)
 {
-	if (note < 11 || note > 88) return;
-
 	uint8_t row = (uint8_t)(note / 10u);
 	uint8_t col = (uint8_t)(note % 10u);
-	if (row < 1 || row > 8 || col < 1 || col > 8) return;
+	if (row < 1 || row > 8 || col < 1) return;
+	if (col == 9) {
+		/* On a MK2 the right-hand column sends notes instead of CCs. */
+		if (model_->mk2) push_event((uint8_t)(row - 1u), 8, down ? 1u : 0u);
+		return;
+	}
 
 	/* MLR's origin is the top-left; the Launchpad's is bottom-left. */
 	push_event((uint8_t)(col - 1u), (uint8_t)(8u - row), down ? 1u : 0u);
@@ -182,9 +204,10 @@ void LP_CORE1_FLASH LaunchpadGrid::handle_note(uint8_t note, bool down)
 
 void LP_CORE1_FLASH LaunchpadGrid::handle_cc(uint8_t cc, bool down)
 {
-	/* Top row of round buttons: 91..98, left to right.  Mirror MLR row 0. */
-	if (cc >= 91 && cc <= 98) {
-		push_event((uint8_t)(cc - 91u), 0, down ? 1u : 0u);
+	/* Top row of round buttons, left to right.  Mirror MLR row 0. */
+	uint8_t top = model_->mk2 ? 104 : 91;
+	if (cc >= top && cc < top + 8) {
+		push_event((uint8_t)(cc - top), 0, down ? 1u : 0u);
 		return;
 	}
 
@@ -205,6 +228,9 @@ void LP_CORE1_FLASH LaunchpadGrid::on_rx()
 		uint8_t status = (uint8_t)(packet[1] & 0xF0u);
 		uint8_t d1 = (uint8_t)(packet[2] & 0x7Fu);
 		uint8_t d2 = (uint8_t)(packet[3] & 0x7Fu);
+
+		/* A Pro MK3 forwards its DIN input on another cable: not pads. */
+		if (!model_->follow_cable && cable != tx_cable_) continue;
 
 		/* Follow the cable the Launchpad actually talks on.  The first
 		 * real key/CC message tells us which of the two ports is live;
@@ -249,22 +275,26 @@ bool LP_CORE1_FLASH LaunchpadGrid::send_sysex(const uint8_t *data, uint16_t len)
 
 bool LP_CORE1_FLASH LaunchpadGrid::send_config()
 {
-	/* Programmer mode: F0 00 20 29 02 0D 0E 01 F7. */
-	static const uint8_t kProgrammerMode[] = {
-		0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D, 0x0E, 0x01, 0xF7
+	/* Programmer mode: F0 00 20 29 02 <model> 0E 01 F7.
+	 * MK2: Session layout, F0 00 20 29 02 18 22 00 F7. */
+	const uint8_t mode[] = {
+		0xF0, 0x00, 0x20, 0x29, 0x02, model_->sysex_id,
+		(uint8_t)(model_->mk2 ? 0x22 : 0x0E), (uint8_t)(model_->mk2 ? 0x00 : 0x01), 0xF7
 	};
 	/* Global LED brightness, 0..127. */
-	static const uint8_t kBrightness[] = {
-		0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D, 0x08, 0x7F, 0xF7
+	const uint8_t brightness[] = {
+		0xF0, 0x00, 0x20, 0x29, 0x02, model_->sysex_id, 0x08, 0x7F, 0xF7
 	};
 
-	/* The Mini MK3 exposes a DAW port and a standard MIDI port.  Send the
+	/* The Mini MK3 and X expose a DAW port and a standard MIDI port.  Send the
 	 * mode switch on both, so it does not matter which one enumerated
 	 * first; the first incoming key then confirms the port for the LEDs. */
-	uint8_t last_cable = (tx_cables_ > 1) ? 1 : 0;
-	for (uint8_t c = 0; c <= last_cable; c++) {
-		if (!send_sysex_cable(c, kProgrammerMode, sizeof(kProgrammerMode))) return false;
-		if (!send_sysex_cable(c, kBrightness, sizeof(kBrightness))) return false;
+	uint8_t first = model_->follow_cable ? 0 : tx_cable_;
+	uint8_t last = (model_->follow_cable && tx_cables_ > 1) ? 1 : first;
+	for (uint8_t c = first; c <= last; c++) {
+		if (!send_sysex_cable(c, mode, sizeof(mode))) return false;
+		if (model_->brightness &&
+		    !send_sysex_cable(c, brightness, sizeof(brightness))) return false;
 	}
 
 	memset(sent_, 0xFF, sizeof(sent_));
@@ -310,7 +340,7 @@ bool LP_CORE1_FLASH LaunchpadGrid::send_frame_chunk()
 		add((uint8_t)((x + 1u) * 10u + 9u), side_frame_[x]);
 
 	/* Logo: lit while the Launchpad is ready. */
-	add(99, 3);
+	if (!model_->mk2) add(99, 3);
 
 	if (count == 0) return !more;
 
@@ -321,18 +351,25 @@ bool LP_CORE1_FLASH LaunchpadGrid::send_frame_chunk()
 	buf[n++] = 0x20;
 	buf[n++] = 0x29;
 	buf[n++] = 0x02;
-	buf[n++] = 0x0D;
-	buf[n++] = 0x03;
+	buf[n++] = model_->sysex_id;
+	buf[n++] = model_->mk2 ? 0x0B : 0x03;  /* light LEDs */
 
 	for (uint8_t i = 0; i < count; i++) {
 		uint8_t value = levels[i];
 		GridColor color = (GridColor)(value >> 4);
 		uint8_t lvl = (uint8_t)(value & 0x0F);
-		buf[n++] = 0x03;       /* static RGB */
-		buf[n++] = ids[i];
-		buf[n++] = color_rgb(color, 0, lvl);
-		buf[n++] = color_rgb(color, 1, lvl);
-		buf[n++] = color_rgb(color, 2, lvl);
+		uint8_t id = ids[i];
+		uint8_t shift = 0;
+		if (model_->mk2) {
+			if (id >= 91) id = (uint8_t)(id + 13u);  /* top row is 104..111 */
+			shift = 1;                               /* RGB is 0..63 */
+		} else {
+			buf[n++] = 0x03;   /* static RGB */
+		}
+		buf[n++] = id;
+		buf[n++] = (uint8_t)(color_rgb(color, 0, lvl) >> shift);
+		buf[n++] = (uint8_t)(color_rgb(color, 1, lvl) >> shift);
+		buf[n++] = (uint8_t)(color_rgb(color, 2, lvl) >> shift);
 	}
 	buf[n++] = 0xF7;
 
@@ -482,9 +519,10 @@ void LaunchpadGrid::col(uint8_t x, uint8_t level)
 
 void LaunchpadGrid::intensity(uint8_t level)
 {
+	if (!model_ || !model_->brightness) return;
 	if (level > 15) level = 15;
 	uint8_t v = (uint8_t)(((uint16_t)level * 127u + 7u) / 15u);
-	uint8_t msg[] = {0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D, 0x08, v, 0xF7};
+	uint8_t msg[] = {0xF0, 0x00, 0x20, 0x29, 0x02, model_->sysex_id, 0x08, v, 0xF7};
 	send_sysex(msg, sizeof(msg));
 }
 
@@ -563,9 +601,15 @@ void LP_CORE1_FLASH tuh_midi_mount_cb(uint8_t dev_addr, uint8_t in_ep, uint8_t o
 
 	uint16_t vid = 0, pid = 0;
 	if (!tuh_vid_pid_get(dev_addr, &vid, &pid)) return;
-	if (!is_novation_midi(vid, pid)) return;
+	if (!find_model(vid, pid)) return;
 
-	g_launchpad->on_mount(dev_addr, num_cables_tx);
+	g_launchpad->on_mount(dev_addr, pid, num_cables_tx);
+}
+
+/* Asked by the MIDI host driver before it claims a device. */
+bool LP_CORE1_FLASH usb_midi_host_accept_device(uint16_t vid, uint16_t pid)
+{
+	return find_model(vid, pid) != nullptr;
 }
 
 void LP_CORE1_FLASH tuh_midi_umount_cb(uint8_t dev_addr, uint8_t instance)

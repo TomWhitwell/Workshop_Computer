@@ -44,9 +44,9 @@ Both pulse-in jacks act as transport-style triggers in grid mode:
 
 Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described in [Hardware in / out](#hardware-in-and-out) above.
 
-## Launchpad Mini MK3
+## Launchpad
 
-The Novation Launchpad Mini MK3 has its own layout and its own documentation:
+Novation Launchpads (Mini MK3, X, Pro MK3 and MK2) have their own layout and documentation:
 [Launchpad 8x8 guide](launchpad-8x8.md). Everything on this page is about
 monome-style grids, including 8x8 ones.
 
