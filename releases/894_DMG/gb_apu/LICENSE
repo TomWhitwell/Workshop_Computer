@@ -1,0 +1,3 @@
+This is a portable Nintendo Game Boy PAPU sound chip emulator library for use in a Game Boy emulator. Its main features are good sound quality and efficiency.
+
+Licensed under the GNU Lesser General Public License (LGPL); see LGPL.TXT. Copyright (C) 2003-2005 Shay Green.

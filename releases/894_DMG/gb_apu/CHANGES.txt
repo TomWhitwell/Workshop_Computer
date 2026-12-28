@@ -1,0 +1,10 @@
+=================================================
+The following changes were made to GB APU library
+
+0. combine blip buffer 0.3.4 with apu emu 0.2.0 to implement zombie mode
+   (obtained from https://github.com/libretro/vbam-libretro/blob/master/src/apu/Gb_Apu.cpp)
+1a. make mode = 0 (DMG) a compile time constant in Gb_Oscs.h
+1b. modify reset() method in Gb_Apu.cpp to reflect mode is constant and not mutable
+2. add methods to get Ch 1+2 frequency in Gb_Apu.h, add Gb_Apu as a friend class in Gb_Oscs.h
+3. add pitchshift to all synths in Gb_Oscs.cpp ("per" modified in 4 places) + global reference added at top of file
+4. add DEPRECATED macro to blargg_common.h and typedef byte to blarg_source.h to prevent some compilation errors, and stub set_modified to Blip_Buffer.https

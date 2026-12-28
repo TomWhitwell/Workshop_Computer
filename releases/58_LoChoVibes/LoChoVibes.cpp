@@ -96,6 +96,8 @@ public:
     {
         samplesSincePulse++;
         
+        // Average both inputs before processing; decorrelation comes later
+        // from different delay taps, not independent input processing.
         // Mono input normalization.
 
         int32_t mono =
@@ -173,6 +175,8 @@ public:
 
             if (lastPulseInterval > 0)
             {
+                // One 32-bit phase cycle divided by the pulse interval makes
+                // the LFO approach one cycle per incoming clock period.
                 targetIncrement =
                     0xFFFFFFFFu /
                     lastPulseInterval;
@@ -218,6 +222,8 @@ public:
             inR =
                 (inR * (4096 - (lofi >> 1))) >> 12;
 
+            // Clear progressively more low bits to quantise amplitude and add
+            // lo-fi texture before the delayed and dry paths are mixed.
             // Progressive bit reduction.
 
             int32_t crush =
@@ -250,6 +256,8 @@ public:
             
             // More drive.
             
+            // More drive into a soft knee reduces the relative difference
+            // between loud and quiet peaks; it is not a level-tracking compressor.
             inL =
             (inL * (4096 + (comp << 1))) >> 12;
             
@@ -298,6 +306,9 @@ public:
         int32_t modulation =
             (lfo * depth) >> 11;
 
+        // Opposite tap modulation and different base delays create stereo
+        // motion from the mono source. Reads use integer samples, so tap
+        // movement is stepped rather than fractionally interpolated.
         // Stereo delay offsets.
 
         int32_t delayL =
@@ -320,6 +331,9 @@ public:
         int32_t outR =
             ReadDelay(delayBufferR, delayR);
 
+        // Mixing delayed and dry copies produces moving comb cancellations
+        // (chorus). Vibrato uses the moving delay alone so pitch movement is
+        // heard without the dry reference.
         // Chorus mix.
         // Vibrato remains fully wet.
 
@@ -429,6 +443,8 @@ private:
                 static_cast<int32_t>(targetIncrement) -
                 static_cast<int32_t>(currentIncrement);
 
+            // Ease towards the measured clock rate to reduce abrupt changes
+            // in modulation speed when consecutive pulse intervals differ.
             currentIncrement +=
                 delta >> 4;
 
@@ -470,6 +486,8 @@ private:
                 int32_t slowSine =
                     sineTable[index] >> 1;
 
+                // Infrequent random steps plus bounds give the periodic slow
+                // sine an irregular, limited wander rather than a repeating LFO.
                 // Wandering drift.
 
                 if ((FastRandom() & 255) == 0)

@@ -180,6 +180,9 @@ public:
         int32_t raw = AudioIn1();
         inputConnected = Connected(Input::Audio1);
 
+        // Subtract a smoothed copy to remove slow/DC content, then smooth the
+        // remainder before driving it. The shifts make inexpensive one-pole
+        // filters suitable for the per-sample path.
         inputLP += (raw - inputLP) >> 2;
         int32_t highPassed = raw - inputLP;
         inputHP += (highPassed - inputHP) >> 3;
@@ -187,6 +190,8 @@ public:
         int32_t driven = inputHP * ((smoothGain >> 4) + 24);
         driven >>= 5;
 
+        // With no input patched, recirculate a short delay tap as an exciter.
+        // Smoothing the feedback tempers the otherwise abrupt delayed signal.
         if(!inputConnected)
         {
             int32_t fbTap = ReadDelay(delayWrite - (128 + (smoothChop >> 3)));
@@ -205,6 +210,9 @@ public:
 
     int32_t ProcessDividerStage(int32_t driven)
     {
+        // Smooth before detecting sign changes so small rapid fluctuations are
+        // less likely to retrigger the toggles. Cascaded toggles make related
+        // square sub-voices; their pitch follows the crossings, not a tracker.
         dividerLP += (driven - dividerLP) >> 2;
         int32_t sign = dividerLP >= 0 ? 1 : -1;
 
@@ -259,6 +267,8 @@ public:
             chopRate += ((uint32_t)(Random() & 255u)) << 11;
         }
 
+        // Different bits of one wrapping phase accumulator switch the source
+        // and gate the input, creating related rhythmic divisions cheaply.
         chopPhase += chopRate;
         chopState = (chopPhase & 0x80000000u) != 0;
 
@@ -293,6 +303,8 @@ public:
         bool inputStrike = (sign != lastChopSign) && (Abs32(chopped) > 384);
         lastChopSign = sign;
 
+        // An external strike takes priority for a timeout window; otherwise
+        // sign changes and a slower internal timer can re-excite the bass.
         if(PulseIn1RisingEdge())
         {
             TriggerBass(chopped + 1024);
@@ -389,6 +401,8 @@ public:
             feedbackAmt += 512;
         }
 
+        // Q12 feedback recirculates the short tap. Soft clipping in the loop
+        // gives the repeats a nonlinear character before the next pass.
         int32_t delayWriteValue = delayInput + ((wetTap * feedbackAmt) >> 12);
         delayWriteValue = SoftClip(delayWriteValue);
         WriteDelay(delayWrite, delayWriteValue);

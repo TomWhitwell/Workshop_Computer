@@ -1,0 +1,146 @@
+draft: false
+Name: TRUNK LINE
+short-description: Telephone dialler, call simulator and phone-phreak tone card
+Language: C++ (Pico SDK + ComputerCard)
+Creator: Joep Vermaat
+Version: "1.1.0"
+Status: Released
+License: MIT
+date-created: 2026-12-18
+date-updated: 2026-12-20
+
+contact:
+  email: joep@joep-i.nl
+
+uf2:
+  - path: trunk_line.uf2
+    name: TRUNK LINE 1.1.0
+
+tags:
+  - usb-host
+  - telephone
+  - sequencer
+  - tone-generator
+  - audio
+  - cv
+
+summary: |
+  TRUNK LINE is a sound-only telephone and phone-phreak instrument designed to
+  work like a simple analogue phone. Middle = DIAL page: Main chooses digits
+  1-9,0, X selects DTMF/MF/pulse (and pulse rate), Y is line character, and
+  tapping Down dials the digit. Every DIAL digit (panel, Pulse In 2 or keyboard)
+  feeds a rolling 10-slot memory with its protocol and pulse rate/standard;
+  once full, Up = LINE page replays it, otherwise falling back to 867-5309.
+  LINE starts immediately; Main selects the outcome (changing it restarts the
+  call), X sets ringback cadence/patience, and lowering to Middle hangs up.
+  Knobs are absolute (no pickup) and there is no idle demo: DIAL is silent until
+  you dial. Left-column LEDs show protocol (DTMF/MF/pulse), right-column LEDs
+  show page/line state and keyboard. Audio Out 1 is the full line; Audio Out 2
+  is the mechanical/phreak bus. Audio In 1 opens only once an answer outcome
+  reaches ANSWERED; when unpatched, root-folder WAV clips (0.wav-9.wav by called
+  last digit, else random) from an optional FAT32/exFAT USB stick answer once
+  through the Y line character. Audio In 2 blends as a faint background texture
+  scaled by Y; unpatched jacks are gated by Connected(), so they stay silent.
+  The single USB host socket takes a keyboard or the sample stick, not both.
+  Sound only: never patch to a live PSTN line.
+
+panel:
+  inputs:
+    - id: CVIn1
+      name: Digit Select
+      type: cv
+      description: On DIAL, quantises 0..+5 V into 10 zones (1-9, 0); ignored on LINE
+    - id: CVIn2
+      name: Rate / Pitch
+      type: cv
+      description: On DIAL pulse band offsets rate +/-3 pps; on LINE shifts generated tone pitch +/-200 cents
+    - id: PulseIn1
+      name: Hook / Arm
+      type: pulse
+      description: Patched high = off-hook/armed, low = on-hook/disarmed; unpatched DIAL armed, LINE follows lever
+    - id: PulseIn2
+      name: Dial Trigger
+      type: pulse
+      description: On DIAL a confirmed rising edge dials the selected digit; ignored on LINE
+    - id: AudioIn1
+      name: Answering Line
+      type: audio
+      description: Answering-party voice/audio; muted until a LINE answer outcome reaches ANSWERED, muted on DIAL, failures, flash and hang-up; filtered by Y. When unpatched, a USB answer clip (root-folder 0.wav-9.wav by called last digit, else random WAV) plays instead
+    - id: AudioIn2
+      name: Line Background
+      type: audio
+      description: Subtle external noise/hum blended into active LINE background only; heavily attenuated and scaled by Y (Y=0 clean), muted on DIAL/on-hook
+  outputs:
+    - id: AudioOut1
+      name: Line
+      type: audio
+      description: Tone pairs, progress tones, SIT, handset / USB answer clip, quiet hum/hiss and clicks
+    - id: AudioOut2
+      name: Mechanical / Phreak
+      type: audio
+      description: Rotary clicks and thump, red-box coin bursts, 2600 Hz + guard tone
+    - id: CVOut1
+      name: Digit Pitch
+      type: cv
+      description: Calibrated 1 V/oct chromatic ladder; 1=C4 (60) ... 0=A4 (69), KP1/KP2/ST/A-D=70..76
+    - id: CVOut2
+      name: Line State
+      type: cv
+      description: 0V on-hook, 1V dial tone, 2V dialling, 3V ringing, 4V answered, 5V failed; DIAL 2V during gesture
+    - id: PulseOut1
+      name: Break Pulses
+      type: pulse
+      description: Active-high rotary break pulses, N per digit with EU/US ratios and deterministic jitter
+    - id: PulseOut2
+      name: Line Events
+      type: pulse
+      description: ~2 ms trigger on off-hook, digit complete, flash, answer, hang-up, SIT start
+
+controls:
+  switch:
+    middle:
+      name: DIAL
+      description: Resting page. Tap Down to dial selected digit; choose protocol with X, digit with Main
+    up:
+      name: LINE / Handset Up
+      description: Lifting starts a call immediately; lower to Middle to hang up and return to DIAL
+    down:
+      name: Dial Button
+      description: Momentary; on DIAL dials selected digit. Ignored when crossing down from LINE
+  knobs:
+    - main:
+        name: Digit / Outcome
+        description: DIAL selects digit 1-9,0; LINE selects call outcome and restarts call after ~200 ms
+      x:
+        name: Protocol / Cadence
+        description: DIAL selects DTMF/MF/pulse bands and pulse rate; LINE sets ringback cadence (1-2 s on/off, never busy-fast) and patience
+      y:
+        name: Line Character
+        description: Shared macro; clean/wide to narrow 300-3400 Hz with quiet 50 Hz hum, 2% drift, faint hiss and slightly louder clicks
+  leds:
+    - display: list
+      items:
+        - id: LED0
+          name: DTMF
+          description: Left column; lit when DTMF is selected
+        - id: LED2
+          name: MF
+          description: Left column; lit when MF is selected
+        - id: LED4
+          name: Pulse
+          description: Left column; lit when pulse is selected
+        - id: LED1
+          name: DIAL Page
+          description: Right column; solid on DIAL, slow blink if patched Pulse In 1 disarms it
+        - id: LED3
+          name: LINE Page
+          description: Right column; solid on-hook/answered/dialling, slow blink dial tone/ringing, fast blink failure/SIT
+        - id: LED5
+          name: Keyboard
+          description: USB keyboard connected
+
+host:
+  usb:
+    - name: USB Keyboard / Sample Stick
+      role: host-controller
+      description: Optional USB host, one device at a time (no hub). Keyboard - plain=DTMF, Shift=MF, Ctrl=pulse, typed 16-digit buffer for Enter replay, F1-F9 SIT. Sample stick - FAT32/exFAT root-folder uncompressed 16-bit PCM WAVs, 0.wav-9.wav map to called last digit and other root WAVs form the random fallback pool
