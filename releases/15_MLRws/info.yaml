@@ -3,11 +3,11 @@ Name: MLRws
 short-description: "A remix of monome's classic MLR sample cutting platform (grid controller encouraged but optional)."
 Language: C++ (Pico SDK + ComputerCard)
 Creator: Dune Desormeaux
-Version: 1.2.1
+Version: 1.2.2
 Status: Released
 License: GPL-3.0
 date-created: 2026-05-26
-date-updated: 2026-10-14
+date-updated: 2026-12-27
 Editor: https://dessertplanet.github.io/MLRws-web/
 demo-link: https://youtu.be/fhHJykM1GWk
 
@@ -21,8 +21,8 @@ tags:
   - filter
 
 uf2:
-  - path: UF2/MLRws.1.2.1.uf2
-    name: MLRws 1.2.1
+  - path: UF2/MLRws.1.2.2.uf2
+    name: MLRws 1.2.2
 
 summary: |
   MLRws is a six-track sample-cutting instrument with grid and gridless workflows. It supports on-card
