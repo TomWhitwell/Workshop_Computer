@@ -566,6 +566,7 @@ void     mlr_pattern_play_start(int pat);
 void     mlr_pattern_play_stop(int pat);
 void     mlr_pattern_clear(int pat);
 void     mlr_pattern_tick(uint32_t now_ms);         /* call at pattern playback tick rate */
+void     mlr_recall_deselect(void);  /* state changed: the active recall no longer applies */
 void     mlr_recall_check_active_match(void);       /* dim active recall if restored playheads drift */
 
 #define MLR_PLAYBACK_SOURCE_NONE    0
@@ -583,6 +584,10 @@ void     mlr_recall_event(const mlr_event_t *e);   /* record into armed recalls 
 void     mlr_recall_arm(int slot);
 void     mlr_recall_rec_stop(int slot);
 void     mlr_recall_snapshot(int slot);  /* instant capture of all track state */
+
+/** When true, snapshots also store input channel, pan and filter. Set only
+ *  while a Launchpad is the controller; other grids keep their recalls as is. */
+extern volatile bool mlr_recall_full_state;
 void     mlr_recall_exec(int slot);
 void     mlr_recall_exec_and_record(int slot);  /* exec + feed events into pattern recorder */
 void     mlr_recall_undo(void);          /* restore state from before last recall */

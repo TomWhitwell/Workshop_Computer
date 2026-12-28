@@ -643,10 +643,13 @@ static inline void maybe_start_wrap_preview_xfade(mlr_track_t *tr, uint32_t wrap
 		PERF_ROT(xfade_skips);
 		return;
 	}
+	if (tr->pcm.w - tr->pcm.r < (uint32_t)ahead + source_span) return;  /* resume point not filled yet */
 
 	tr->seek_preview_count = MLR_SEEK_PREVIEW_SAMPLES;
 	tr->seek_xfade_pos = 0;
-	tr->seek_handoff_r = tr->pcm.r + needed;
+	/* Resume from the wrap itself, not an offset from pcm.r: at 1.5x/2x/4x the
+	 * fade can start a few samples early, and that error would add up every loop. */
+	tr->seek_handoff_r = tr->wrap_preview_ring_idx + source_span;
 	tr->seek_handoff_speed_accum = (uint16_t)((tr->speed_accum +
 		((uint32_t)MLR_SEEK_PREVIEW_SAMPLES * tr->speed_frac)) & 0xFFu);
 	if (tr->reverse) {
@@ -2464,6 +2467,51 @@ void __not_in_flash_func(mlr_pattern_clear)(int pat)
 	p->loop_len_ms = 0;
 }
 
+static const mlr_event_t *recall_apply_events;  /* recall being applied, NULL if none */
+
+/* Hash of what a recall or a manual change can set, to spot pattern events
+ * that really change something. */
+static uint32_t __attribute__((noinline, optimize("Os"))) __not_in_flash_func(state_signature)(void)
+{
+	uint32_t h = mlr_master_level_raw;
+#define SIG(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
+	for (int t = 0; t < MLR_NUM_TRACKS; t++) {
+		const mlr_track_t *tr = &mlr_tracks[t];
+		SIG((tr->playing && !tr->stop_pending) || tr->seek_start_pending);  /* playing or about to */
+		SIG(tr->seek_reverse_pending ? tr->seek_reverse_target : tr->reverse);
+		SIG(tr->speed_shift);
+		SIG(tr->volume_slot);
+		SIG(tr->pan);
+		SIG(tr->lpf_slot);
+		SIG(tr->recorded_channel);
+		SIG(tr->loop_active ? (tr->loop_col_start << 4) | tr->loop_col_end : -1);
+	}
+	for (int p = 0; p < MLR_NUM_PATTERNS; p++)
+		SIG(mlr_patterns[p].state == MLR_PAT_PLAYING);
+#undef SIG
+	return h;
+}
+
+/* Replay one pattern event. Like a manual change, one that changes something
+ * deselects the active recall; a cut that lands where the track already is
+ * doesn't count. */
+static void __attribute__((noinline, optimize("Os"))) __not_in_flash_func(pattern_event_exec)(const mlr_event_t *e)
+{
+	bool cut = e->type == MLR_EVT_CUT || e->type == MLR_EVT_GROUP_CUT || e->type == MLR_EVT_START;
+	bool moved = cut && e->track < MLR_NUM_TRACKS && mlr_tracks[e->track].has_content &&
+		mlr_get_column(e->track) != e->param_a;
+	/* nothing to deselect: skip the hashing, which costs a few us */
+	bool check = mlr_recall_active >= 0 || recall_apply_events != NULL;
+	uint32_t before = check ? state_signature() : 0;
+
+	mlr_event_playback_source = MLR_PLAYBACK_SOURCE_PATTERN;
+	event_exec(e);
+	mlr_event_playback_source = MLR_PLAYBACK_SOURCE_NONE;
+
+	if (check && (moved || state_signature() != before))
+		mlr_recall_deselect();
+}
+
 void __not_in_flash_func(mlr_pattern_tick)(uint32_t now_ms)
 {
 	enum { PATTERN_EVENTS_PER_TICK = 1 };
@@ -2491,9 +2539,7 @@ void __not_in_flash_func(mlr_pattern_tick)(uint32_t now_ms)
 		/* Fire at most one event per pattern scan to bound same-sample bursts. */
 		if (pat->play_idx < pat->count &&
 		    pat->events[pat->play_idx].timestamp_ms <= elapsed) {
-			mlr_event_playback_source = MLR_PLAYBACK_SOURCE_PATTERN;
-			event_exec(&pat->events[pat->play_idx]);
-			mlr_event_playback_source = MLR_PLAYBACK_SOURCE_NONE;
+			pattern_event_exec(&pat->events[pat->play_idx]);
 			pat->play_idx++;
 			pat->event_flash = 1;  /* flash for 1 LED update (~50ms) */
 			events_left--;
@@ -2511,7 +2557,6 @@ void __not_in_flash_func(mlr_pattern_tick)(uint32_t now_ms)
 
 /* Undo buffer — stores pre-recall state */
 static mlr_recall_t recall_undo;
-static const mlr_event_t *recall_apply_events;
 static uint16_t recall_apply_count;
 static uint16_t recall_apply_idx;
 static int8_t recall_apply_active_after;
@@ -2589,6 +2634,8 @@ void __not_in_flash_func(mlr_recall_event)(const mlr_event_t *e)
 }
 
 /** Fill a recall struct with a snapshot of current state. */
+volatile bool mlr_recall_full_state = false;
+
 static void snapshot_into(mlr_recall_t *r)
 {
 	r->count = 0;
@@ -2623,6 +2670,36 @@ static void snapshot_into(mlr_recall_t *r)
 			r->events[r->count].type = MLR_EVT_REVERSE;
 			r->events[r->count].track = (uint8_t)t;
 			r->events[r->count].param_a = tr->reverse ? 1 : 0;
+			r->events[r->count].param_b = 0;
+			r->events[r->count].timestamp_ms = 0;
+			r->count++;
+		}
+
+		/* input channel (Launchpad only, like pan and filter below) */
+		if (mlr_recall_full_state && r->count < MLR_PATTERN_MAX_EVENTS) {
+			r->events[r->count].type = MLR_EVT_CHANNEL;
+			r->events[r->count].track = (uint8_t)t;
+			r->events[r->count].param_a = (int8_t)(tr->recorded_channel & 0x01u);
+			r->events[r->count].param_b = 0;
+			r->events[r->count].timestamp_ms = 0;
+			r->count++;
+		}
+
+		/* pan */
+		if (mlr_recall_full_state && r->count < MLR_PATTERN_MAX_EVENTS) {
+			r->events[r->count].type = MLR_EVT_PAN;
+			r->events[r->count].track = (uint8_t)t;
+			r->events[r->count].param_a = (int8_t)tr->pan;
+			r->events[r->count].param_b = 0;
+			r->events[r->count].timestamp_ms = 0;
+			r->count++;
+		}
+
+		/* low-pass filter */
+		if (mlr_recall_full_state && r->count < MLR_PATTERN_MAX_EVENTS) {
+			r->events[r->count].type = MLR_EVT_LPF;
+			r->events[r->count].track = (uint8_t)t;
+			r->events[r->count].param_a = (int8_t)tr->lpf_slot;
 			r->events[r->count].param_b = 0;
 			r->events[r->count].timestamp_ms = 0;
 			r->count++;
@@ -2912,6 +2989,14 @@ void __not_in_flash_func(mlr_recall_check_active_match)(void)
 	}
 }
 
+/** Playback moved away from the active recall (or the one being applied), so
+ *  its key should recall it again rather than undo it. */
+void __not_in_flash_func(mlr_recall_deselect)(void)
+{
+	mlr_recall_active = -1;
+	recall_apply_active_after = -1;
+}
+
 void mlr_recall_clear(int slot)
 {
 	if (slot < 0 || slot >= MLR_NUM_RECALLS) return;
@@ -3001,7 +3086,9 @@ enum {
 		MLR_SCENE_CVT_BYTES +
 		MLR_SCENE_CRC_BYTES,
 	MLR_SCENE_STAGING_BYTES =
-		((MLR_SCENE_MAX_SERIALIZED_BYTES + MLR_PAGE_SIZE - 1) / MLR_PAGE_SIZE) * MLR_PAGE_SIZE
+		((((MLR_SCENE_MAX_SERIALIZED_BYTES + MLR_PAGE_SIZE - 1) / MLR_PAGE_SIZE) * MLR_PAGE_SIZE) < MLR_SECTOR_SIZE)
+		? MLR_SECTOR_SIZE
+		: (((MLR_SCENE_MAX_SERIALIZED_BYTES + MLR_PAGE_SIZE - 1) / MLR_PAGE_SIZE) * MLR_PAGE_SIZE)
 };
 
 _Static_assert((MLR_SECTOR_SIZE % MLR_PAGE_SIZE) == 0,
@@ -3191,12 +3278,13 @@ void MLR_COLD_FUNC mlr_scene_load(void)
 		}
 	}
 
-	/* pattern metadata */
-	uint16_t pat_counts[MLR_NUM_PATTERNS];
+	/* pattern metadata.  The on-flash scene is variable-length: keep the
+	 * raw count for advancing past the old event array, but only load up to
+	 * the current capacity.  This keeps scenes saved by firmware with a
+	 * larger event limit laying out correctly. */
+	uint16_t pat_counts_raw[MLR_NUM_PATTERNS];
 	for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
-		memcpy(&pat_counts[p], flash + pos, 2); pos += 2;
-		if (pat_counts[p] > MLR_PATTERN_MAX_EVENTS)
-			pat_counts[p] = MLR_PATTERN_MAX_EVENTS;
+		memcpy(&pat_counts_raw[p], flash + pos, 2); pos += 2;
 	}
 	uint32_t pat_loop_lens[MLR_NUM_PATTERNS];
 	for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
@@ -3205,23 +3293,23 @@ void MLR_COLD_FUNC mlr_scene_load(void)
 
 	/* pattern events */
 	for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
-		mlr_patterns[p].count = pat_counts[p];
+		uint16_t raw = pat_counts_raw[p];
+		uint16_t use = (raw > MLR_PATTERN_MAX_EVENTS) ? MLR_PATTERN_MAX_EVENTS : raw;
+		mlr_patterns[p].count = use;
 		mlr_patterns[p].loop_len_ms = pat_loop_lens[p];
 		mlr_patterns[p].play_idx = 0;
-		mlr_patterns[p].state = (pat_counts[p] > 0) ? MLR_PAT_STOPPED : MLR_PAT_IDLE;
-		uint32_t sz = pat_counts[p] * sizeof(mlr_event_t);
-		if (sz > 0) {
-			memcpy(mlr_patterns[p].events, flash + pos, sz);
-			pos += sz;
-		}
+		mlr_patterns[p].state = (use > 0) ? MLR_PAT_STOPPED : MLR_PAT_IDLE;
+		uint32_t raw_sz = (uint32_t)raw * sizeof(mlr_event_t);
+		uint32_t copy_sz = (uint32_t)use * sizeof(mlr_event_t);
+		if (copy_sz > 0)
+			memcpy(mlr_patterns[p].events, flash + pos, copy_sz);
+		pos += raw_sz;
 	}
 
 	/* recall metadata */
-	uint16_t rec_counts[MLR_NUM_RECALLS];
+	uint16_t rec_counts_raw[MLR_NUM_RECALLS];
 	for (int r = 0; r < MLR_NUM_RECALLS; r++) {
-		memcpy(&rec_counts[r], flash + pos, 2); pos += 2;
-		if (rec_counts[r] > MLR_PATTERN_MAX_EVENTS)
-			rec_counts[r] = MLR_PATTERN_MAX_EVENTS;
+		memcpy(&rec_counts_raw[r], flash + pos, 2); pos += 2;
 	}
 	uint8_t rec_has_data[MLR_NUM_RECALLS];
 	for (int r = 0; r < MLR_NUM_RECALLS; r++) {
@@ -3230,14 +3318,16 @@ void MLR_COLD_FUNC mlr_scene_load(void)
 
 	/* recall events */
 	for (int r = 0; r < MLR_NUM_RECALLS; r++) {
-		mlr_recalls[r].count = rec_counts[r];
+		uint16_t raw = rec_counts_raw[r];
+		uint16_t use = (raw > MLR_PATTERN_MAX_EVENTS) ? MLR_PATTERN_MAX_EVENTS : raw;
+		mlr_recalls[r].count = use;
 		mlr_recalls[r].has_data = rec_has_data[r] != 0;
 		mlr_recalls[r].recording = false;
-		uint32_t sz = rec_counts[r] * sizeof(mlr_event_t);
-		if (sz > 0) {
-			memcpy(mlr_recalls[r].events, flash + pos, sz);
-			pos += sz;
-		}
+		uint32_t raw_sz = (uint32_t)raw * sizeof(mlr_event_t);
+		uint32_t copy_sz = (uint32_t)use * sizeof(mlr_event_t);
+		if (copy_sz > 0)
+			memcpy(mlr_recalls[r].events, flash + pos, copy_sz);
+		pos += raw_sz;
 	}
 
 	/* track groups (appended in v1). Older scenes have no bytes here; we

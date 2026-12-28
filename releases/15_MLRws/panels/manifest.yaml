@@ -25,3 +25,8 @@ panels:
     name: "Grid API (developers)"
     image: plain.svg
     content: grid-api.md
+
+  - id: launchpad
+    name: "Launchpad 8x8"
+    image: plain.svg
+    content: launchpad-8x8.md

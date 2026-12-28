@@ -45,6 +45,24 @@ public:
 		multicore_launch_core1(usb_core);
 	}
 
+	/** Initialise the monome driver for host mode without launching core 1. */
+	void begin_host() { monome_ws_init(MONOME_WS_TRANSPORT_HOST, 0); }
+
+	/** Initialise the monome driver for USB device mode. */
+	void begin_device(uint8_t cdc_itf = 0) { monome_ws_init(MONOME_WS_TRANSPORT_DEVICE, cdc_itf); }
+
+	/** Mark the already-open device-mode CDC interface as connected. */
+	void connect_device(int cdc_idx) { monome_ws_connect(cdc_idx); }
+
+	/** Feed bytes consumed during device-mode protocol detection. */
+	void feed_device(const uint8_t *data, size_t len)
+	{
+		monome_ws_rx_feed(data, (uint32_t)len);
+	}
+
+	/** Pump the monome driver (host: also pumps TinyUSB). */
+	void task() { monome_ws_task(); }
+
 	/** True once the grid has reported its dimensions. */
 	bool ready() const { return monome_ws_grid_ready(); }
 

@@ -1,7 +1,7 @@
 Name: Cosmik C1ZZL3
 draft: false
 date-created: 2026-07-22
-date-updated: 2026-10-24
+date-updated: 2026-12-28
 summary: Play two phase-distortion oscillators or let the Turing machine generate a pattern.
   Choose Core 1.4 for shared amplitude, phase-distortion, pitch envelopes and waveform
   settings, or Rad v9 for six independent envelope lanes, separate oscillator waveforms
@@ -13,7 +13,7 @@ short-description: Dual phase-distortion synth and Turing machine, with shared W
   patch import.
 Language: C++ (Pico SDK + ComputerCard)
 Creator: Adrian Vos
-Version: "Core 1.4 / RAD v9"
+Version: "Core 1.4 / RAD v9 (ComputerCard 0.4.0)"
 Status: Beta
 License: MIT
 demo-link: https://www.youtube.com/watch?v=wv4BscxiBcc
@@ -26,7 +26,7 @@ panel:
   inputs:
     - id: AudioIn1
       name: Pitch CV
-      description: 1V/oct pitch modulation in PD synth mode
+      description: 1V/oct pitch modulation in PD synth mode; uses ComputerCard input calibration when available
       type: audio
     - id: CVIn1
       name: |-
@@ -146,6 +146,10 @@ controls:
             custom slot number."
 host:
   notes: >
+    Core and RAD use ComputerCard 0.4.0 and its calibrated Audio In 1 pitch
+    reading, with approximate defaults when input calibration is unavailable.
+    Existing knob scaling, preset formats and Web MIDI protocol are retained.
+
     Potential flash-save risk: both processor cores are not explicitly coordinated
     during flash writes. A save may hang or fail, and an interrupted write could
     leave settings or multiple custom slots unreadable. This is a code-level concern,
