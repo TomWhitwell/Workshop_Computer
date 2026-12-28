@@ -1,9 +1,13 @@
-# Dub Warning — experimental self-oscillation
+# Dub Warning — optional self-oscillation version
 
-An independent experimental copy of card 999. Flash
-`UF2/DubWarningSelfOscillation.uf2` to try it. The main release's source and
-firmware are unchanged. Controls and connections are described in the
-[main README](../../README.md).
+An optional version of card 999 with self-oscillating dub delay and gate-following
+Pulse In 1. It has passed user-reported hardware testing on a single device.
+
+Flash [DubWarningSelfOscillation.uf2](../UF2/DubWarningSelfOscillation.uf2).
+Review this version's [source code](main.cpp), or compare it with the
+[original source](../main.cpp). The original version remains available as
+[DubWarning.uf2](../UF2/DubWarning.uf2). See the [main README](../README.md)
+for shared controls and connections.
 
 ## Pulse In 1 gate behavior
 
@@ -69,8 +73,8 @@ including buffer wrap, and bounded time sweeps in both directions.
 At maximum Y, a one-second gate sustained AC feedback through 12 seconds:
 the final second measured about 736 output units AC RMS, with mean about
 0.1 units. Turning Y to zero then reduced the output to zero within five
-seconds. These are software checks; the experimental firmware still needs
-listening tests and real-time timing verification on hardware.
+seconds. The author also confirmed the gate behavior and revised delay work
+as desired on hardware. Host checks do not measure the real-time CPU budget.
 
 Run the host checks from this directory with:
 
@@ -85,10 +89,9 @@ With the Pico SDK and ARM toolchain installed, run from this directory:
 ```sh
 cmake -S . -B build -DPICO_SDK_PATH="$PICO_SDK_PATH" -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j2
-cp build/DubWarningSelfOscillation.uf2 UF2/
-cp NOTICE.txt UF2/
+cp build/DubWarningSelfOscillation.uf2 ../UF2/
 ```
 
-Keep `UF2/NOTICE.txt` with the firmware when redistributing it. See
+Keep `../UF2/NOTICE.txt` with the firmware when redistributing it. See
 `THIRD_PARTY_NOTICES.md` and `licenses/TOOLCHAIN_NOTICES.txt` for the
 accompanying dependency notices.

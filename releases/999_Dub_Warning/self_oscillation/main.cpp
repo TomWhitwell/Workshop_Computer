@@ -1,4 +1,4 @@
-// Dub Warning — experimental self-oscillation version
+// Dub Warning — optional self-oscillation version
 // A lightweight playable siren, PT2399-style echo, and modulation source for the
 // Music Thing Modular Workshop Computer.
 
