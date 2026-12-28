@@ -11,6 +11,7 @@ import path from 'node:path';
 import YAML from 'yaml';
 import { discoveryCardReferences } from '../curation/cli.js';
 import { CURATION_DIR, curatedContentDiagnostics } from './curationImpact.js';
+import { editorSetupDiagnostics } from './editorSetup.js';
 import { discoverCustomPanels, validateCustomPanelReferences } from '../discover/customPanels.js';
 import { cardRenames } from './mergeEligibility.js';
 import { isInfoFileName, listInfoFilesSync } from '../utils/infoFile.js';
@@ -268,6 +269,10 @@ export async function evaluatePrRules(changes, { root, baselineRoot = null }) {
     if (!fs.existsSync(readme) || !fs.statSync(readme).isFile()) {
       diagnostics.push(diagnostic('warning', 'release-readme-recommended', `releases/${release}`,
         `Release ${release} has no release-local README.md.`));
+    }
+
+    for (const item of await editorSetupDiagnostics(rawInfo, releaseDir)) {
+      diagnostics.push(diagnostic(item.severity, 'editor-not-published', infoFile, item.message));
     }
 
     const panelsDir = path.join(releaseDir, 'panels');
