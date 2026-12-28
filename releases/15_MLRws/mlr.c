@@ -2589,6 +2589,8 @@ void __not_in_flash_func(mlr_recall_event)(const mlr_event_t *e)
 }
 
 /** Fill a recall struct with a snapshot of current state. */
+volatile bool mlr_recall_full_state = false;
+
 static void snapshot_into(mlr_recall_t *r)
 {
 	r->count = 0;
@@ -2628,8 +2630,8 @@ static void snapshot_into(mlr_recall_t *r)
 			r->count++;
 		}
 
-		/* input channel */
-		if (r->count < MLR_PATTERN_MAX_EVENTS) {
+		/* input channel (Launchpad only, like pan and filter below) */
+		if (mlr_recall_full_state && r->count < MLR_PATTERN_MAX_EVENTS) {
 			r->events[r->count].type = MLR_EVT_CHANNEL;
 			r->events[r->count].track = (uint8_t)t;
 			r->events[r->count].param_a = (int8_t)(tr->recorded_channel & 0x01u);
@@ -2639,7 +2641,7 @@ static void snapshot_into(mlr_recall_t *r)
 		}
 
 		/* pan */
-		if (r->count < MLR_PATTERN_MAX_EVENTS) {
+		if (mlr_recall_full_state && r->count < MLR_PATTERN_MAX_EVENTS) {
 			r->events[r->count].type = MLR_EVT_PAN;
 			r->events[r->count].track = (uint8_t)t;
 			r->events[r->count].param_a = (int8_t)tr->pan;
@@ -2649,7 +2651,7 @@ static void snapshot_into(mlr_recall_t *r)
 		}
 
 		/* low-pass filter */
-		if (r->count < MLR_PATTERN_MAX_EVENTS) {
+		if (mlr_recall_full_state && r->count < MLR_PATTERN_MAX_EVENTS) {
 			r->events[r->count].type = MLR_EVT_LPF;
 			r->events[r->count].track = (uint8_t)t;
 			r->events[r->count].param_a = (int8_t)tr->lpf_slot;

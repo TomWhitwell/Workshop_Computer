@@ -101,7 +101,7 @@ extern "C" {
 
 #define MLR_NUM_PATTERNS       4
 #define MLR_NUM_RECALLS        4
-#define MLR_PATTERN_MAX_EVENTS 56
+#define MLR_PATTERN_MAX_EVENTS 64
 
 /* Event types stored in pattern/recall event structs */
 #define MLR_EVT_CUT            1
@@ -583,6 +583,10 @@ void     mlr_recall_event(const mlr_event_t *e);   /* record into armed recalls 
 void     mlr_recall_arm(int slot);
 void     mlr_recall_rec_stop(int slot);
 void     mlr_recall_snapshot(int slot);  /* instant capture of all track state */
+
+/** When true, snapshots also store input channel, pan and filter. Set only
+ *  while a Launchpad is the controller; other grids keep their recalls as is. */
+extern volatile bool mlr_recall_full_state;
 void     mlr_recall_exec(int slot);
 void     mlr_recall_exec_and_record(int slot);  /* exec + feed events into pattern recorder */
 void     mlr_recall_undo(void);          /* restore state from before last recall */

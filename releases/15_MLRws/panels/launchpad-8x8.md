@@ -3,8 +3,8 @@
 This guide describes the dedicated 8×8 interface built for MLRws on the
 **Novation Launchpad Mini MK3**. It is separate from the main MLRws
 documentation and covers only the compact layout, its colours and its
-gestures. The 16-wide monome layout is unchanged; a monochrome 8×8 grid shows
-the same layout in brightness only.
+gestures. It is used only when a Launchpad is connected: monome-style grids of
+any size, including 8×8, keep the layout in the [grid docs](grid.md).
 
 ![Launchpad 8x8 layout](launchpad-8x8-layout.svg)
 

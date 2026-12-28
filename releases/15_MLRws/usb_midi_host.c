@@ -31,7 +31,7 @@
 #include "host/usbh_pvt.h"
 
 #include "usb_midi_host.h"
-#include <stdlib.h>
+#include "pico/platform/sections.h"
 //--------------------------------------------------------------------+
 // MACRO CONSTANT TYPEDEF
 //--------------------------------------------------------------------+
@@ -86,7 +86,7 @@ static struct midih_limits_s
 	size_t midi_rx_buf;
 	size_t midi_tx_buf;
 	uint8_t max_cables;
-} midih_limits = { CFG_TUH_MIDI_RX_BUFSIZE, CFG_TUH_MIDI_TX_BUFSIZE, CFG_TUH_MAX_CABLES };
+} midih_limits = { CFG_TUH_MIDI_RX_BUFSIZE, CFG_TUH_MIDI_TX_BUFSIZE, 2 /* MIDIH_STATIC_CABLES */ };
 
 // This descriptor follows the standard bulk data endpoint descriptor
 typedef struct
@@ -177,7 +177,26 @@ typedef struct
 #endif
 } midih_interface_t;
 
+/* The host stack, and so every function here, runs only on core 1, which also
+ * does all flash writes. It can execute from flash; RAM is kept for audio. */
+#define MIDIH_IN_FLASH __in_flash("midih") __attribute__((noinline))
+
 static midih_interface_t _midi_host[MIDIH_MAX_DEVICES];
+
+/* Fixed buffers instead of malloc(): nothing else on this card allocates, and
+ * linking the allocator costs about 4 KB of RAM. */
+#ifndef MIDIH_STATIC_CABLES
+#define MIDIH_STATIC_CABLES 2
+#endif
+static uint8_t s_rx_ff_store[MIDIH_MAX_DEVICES][CFG_TUH_MIDI_RX_BUFSIZE];
+static uint8_t s_tx_ff_store[MIDIH_MAX_DEVICES][CFG_TUH_MIDI_TX_BUFSIZE];
+static midi_stream_t s_stream_store[MIDIH_MAX_DEVICES][MIDIH_STATIC_CABLES];
+
+/* Only claim Novation devices. A grid that also exposes a MIDI port must be
+ * left entirely to the CDC (monome) driver. */
+#ifndef USB_MIDI_HOST_VID
+#define USB_MIDI_HOST_VID 0x1235
+#endif
 
 static midih_interface_t *get_midi_host(uint8_t dev_addr)
 {
@@ -186,7 +205,7 @@ static midih_interface_t *get_midi_host(uint8_t dev_addr)
 }
 
 /* True if there is a different MIDI Streaming interface between p and end. */
-static bool midih_has_later_midi_streaming(uint8_t const *p, uint8_t const *end,
+static bool MIDIH_IN_FLASH midih_has_later_midi_streaming(uint8_t const *p, uint8_t const *end,
                                            uint8_t current_itf)
 {
 	while (p + sizeof(tusb_desc_interface_t) <= end) {
@@ -207,53 +226,26 @@ static bool midih_has_later_midi_streaming(uint8_t const *p, uint8_t const *end,
 //------------- Internal prototypes -------------//
 static uint32_t write_flush(uint8_t dev_addr, midih_interface_t *midi);
 
-static void midih_freeall(void)
-{
-	// free memory allocated by midih_init()
-	for (int inst = 0; inst < MIDIH_MAX_DEVICES; inst++)
-	{
-		midih_interface_t *p_midi_host = &_midi_host[inst];
-		if (p_midi_host->rx_ff_buf != NULL)
-		{
-			free(p_midi_host->rx_ff_buf);
-			p_midi_host->rx_ff_buf = NULL;
-		}
-		if (p_midi_host->tx_ff_buf != NULL)
-		{
-			free(p_midi_host->tx_ff_buf);
-			p_midi_host->tx_ff_buf = NULL;
-		}
-		if (p_midi_host->stream_write != NULL)
-		{
-			free(p_midi_host->stream_write);
-			p_midi_host->stream_write = NULL;
-		}
-	}
-}
-
 //--------------------------------------------------------------------+
 // USBH API
 //--------------------------------------------------------------------+
 void tuh_midih_define_limits(size_t midi_rx_buffer_bytes, size_t midi_tx_buffer_bytes, uint8_t max_cables)
 {
-	// prevent memory leak in case midih_init() was called before this function
-	midih_freeall();
-	midih_limits.midi_rx_buf = midi_rx_buffer_bytes;
-	midih_limits.midi_tx_buf = midi_tx_buffer_bytes;
-	midih_limits.max_cables = max_cables;
+	midih_limits.midi_rx_buf = TU_MIN(midi_rx_buffer_bytes, (size_t)CFG_TUH_MIDI_RX_BUFSIZE);
+	midih_limits.midi_tx_buf = TU_MIN(midi_tx_buffer_bytes, (size_t)CFG_TUH_MIDI_TX_BUFSIZE);
+	midih_limits.max_cables = TU_MIN(max_cables, (uint8_t)MIDIH_STATIC_CABLES);
 }
 
-bool midih_init(void)
+bool MIDIH_IN_FLASH midih_init(void)
 {
 	tu_memclr(&_midi_host, sizeof(_midi_host));
 	// config fifos
 	for (int inst = 0; inst < MIDIH_MAX_DEVICES; inst++)
 	{
 		midih_interface_t *p_midi_host = &_midi_host[inst];
-		p_midi_host->rx_ff_buf = malloc(midih_limits.midi_rx_buf);
-		p_midi_host->tx_ff_buf = malloc(midih_limits.midi_tx_buf);
-		p_midi_host->stream_write = malloc(midih_limits.max_cables * sizeof(midi_stream_t));
-		TU_ASSERT((p_midi_host->rx_ff_buf != NULL && p_midi_host->tx_ff_buf != NULL && p_midi_host->stream_write != NULL), 0);
+		p_midi_host->rx_ff_buf = s_rx_ff_store[inst];
+		p_midi_host->tx_ff_buf = s_tx_ff_store[inst];
+		p_midi_host->stream_write = s_stream_store[inst];
 		tu_memclr(p_midi_host->stream_write, sizeof(*(p_midi_host->stream_write)) * midih_limits.max_cables);
 		MIDIH_FIFO_CONFIG(&p_midi_host->rx_ff, p_midi_host->rx_ff_buf, midih_limits.midi_rx_buf, 1, false); // true, true
 		MIDIH_FIFO_CONFIG(&p_midi_host->tx_ff, p_midi_host->tx_ff_buf, midih_limits.midi_tx_buf, 1, false); // OBVS.
@@ -266,12 +258,11 @@ bool midih_init(void)
 	return true;
 }
 
-bool midih_deinit()
+bool MIDIH_IN_FLASH midih_deinit()
 {
-	midih_freeall();
 	return true;
 }
-bool midih_xfer_cb(uint8_t dev_addr, uint8_t ep_addr, xfer_result_t result, uint32_t xferred_bytes)
+bool MIDIH_IN_FLASH midih_xfer_cb(uint8_t dev_addr, uint8_t ep_addr, xfer_result_t result, uint32_t xferred_bytes)
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	TU_VERIFY(p_midi_host != NULL);
@@ -338,7 +329,7 @@ bool midih_xfer_cb(uint8_t dev_addr, uint8_t ep_addr, xfer_result_t result, uint
 	return true;
 }
 
-void midih_close(uint8_t dev_addr)
+void MIDIH_IN_FLASH midih_close(uint8_t dev_addr)
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	if (p_midi_host == NULL)
@@ -359,15 +350,18 @@ void midih_close(uint8_t dev_addr)
 	p_midi_host->dev_addr = 255; // invalid
 	p_midi_host->configured = false;
 	tu_memclr(&p_midi_host->stream_read, sizeof(p_midi_host->stream_read));
-	tu_memclr(p_midi_host->stream_write, sizeof(p_midi_host->stream_write) * midih_limits.max_cables);
+	tu_memclr(p_midi_host->stream_write, sizeof(*(p_midi_host->stream_write)) * midih_limits.max_cables);
 }
 
 //--------------------------------------------------------------------+
 // Enumeration
 //--------------------------------------------------------------------+
-MIDIH_OPEN_RETURN_TYPE midih_open(uint8_t rhport, uint8_t dev_addr, tusb_desc_interface_t const *desc_itf, uint16_t max_len)
+MIDIH_OPEN_RETURN_TYPE MIDIH_IN_FLASH midih_open(uint8_t rhport, uint8_t dev_addr, tusb_desc_interface_t const *desc_itf, uint16_t max_len)
 {
 	(void)rhport;
+
+	uint16_t vid = 0, pid = 0;
+	TU_VERIFY(tuh_vid_pid_get(dev_addr, &vid, &pid) && vid == USB_MIDI_HOST_VID, 0);
 
 	uint8_t const *config_end = (uint8_t const *)desc_itf + max_len;
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
@@ -637,14 +631,14 @@ MIDIH_OPEN_RETURN_TYPE midih_open(uint8_t rhport, uint8_t dev_addr, tusb_desc_in
 #endif
 }
 
-bool tuh_midi_configured(uint8_t dev_addr)
+bool MIDIH_IN_FLASH tuh_midi_configured(uint8_t dev_addr)
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	TU_VERIFY(p_midi_host != NULL);
 	return p_midi_host->configured;
 }
 
-bool midih_set_config(uint8_t dev_addr, uint8_t itf_num)
+bool MIDIH_IN_FLASH midih_set_config(uint8_t dev_addr, uint8_t itf_num)
 {
 	(void)itf_num;
 	TU_LOG2("Set config dev_addr=%u\r\n", dev_addr);
@@ -665,7 +659,7 @@ bool midih_set_config(uint8_t dev_addr, uint8_t itf_num)
 //--------------------------------------------------------------------+
 // Stream API
 //--------------------------------------------------------------------+
-static uint32_t write_flush(uint8_t dev_addr, midih_interface_t *midi)
+static uint32_t MIDIH_IN_FLASH write_flush(uint8_t dev_addr, midih_interface_t *midi)
 {
 	// No data to send
 	if (!tu_fifo_count(&midi->tx_ff)) return 0;
@@ -697,13 +691,13 @@ bool tuh_midi_can_write_stream(uint8_t dev_addr)
 	return (tu_fifo_remaining(&p_midi_host->tx_ff) >= 4);
 }
 
-uint16_t tuh_midi_get_tx_free(uint8_t dev_addr)
+uint16_t MIDIH_IN_FLASH tuh_midi_get_tx_free(uint8_t dev_addr)
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	return p_midi_host ? (uint16_t)tu_fifo_remaining(&p_midi_host->tx_ff) : 0;
 }
 
-uint32_t tuh_midi_stream_write(uint8_t dev_addr, uint8_t cable_num, uint8_t const *buffer, uint32_t bufsize)
+uint32_t MIDIH_IN_FLASH tuh_midi_stream_write(uint8_t dev_addr, uint8_t cable_num, uint8_t const *buffer, uint32_t bufsize)
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	TU_VERIFY(p_midi_host != NULL);
@@ -865,7 +859,7 @@ bool tuh_midi_packet_write(uint8_t dev_addr, uint8_t const packet[4])
 	return true;
 }
 
-uint32_t tuh_midi_stream_flush(uint8_t dev_addr)
+uint32_t MIDIH_IN_FLASH tuh_midi_stream_flush(uint8_t dev_addr)
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	TU_VERIFY(p_midi_host != NULL);
@@ -896,7 +890,7 @@ uint8_t tuh_midih_get_num_rx_cables(uint8_t dev_addr)
 	return p_midi_host->num_cables_rx;
 }
 
-bool tuh_midi_packet_read(uint8_t dev_addr, uint8_t packet[4])
+bool MIDIH_IN_FLASH tuh_midi_packet_read(uint8_t dev_addr, uint8_t packet[4])
 {
 	midih_interface_t *p_midi_host = get_midi_host(dev_addr);
 	TU_VERIFY(p_midi_host != NULL);

@@ -58,9 +58,8 @@ extern "C" {
 /* The Launchpad exposes a large composite descriptor with two MIDI ports. */
 #define CFG_TUH_ENUMERATION_BUFSIZE 1024
 
-/* Hub support costs RAM this card no longer has after adding the MIDI host.
- * A monome grid or Launchpad plugged straight into the front port still works. */
-#define CFG_TUH_HUB                0
+/* Enable USB hub support (monome may be behind a hub) */
+#define CFG_TUH_HUB                1
 
 /* Standard CDC-ACM host — covers modern grids with native USB */
 #define CFG_TUH_CDC                1
@@ -79,8 +78,8 @@ extern "C" {
 #define CFG_TUH_MIDI_TX_BUFSIZE    256
 #define CFG_MIDI_HOST_DEVSTRINGS   0
 
-/* One controller on the front port. */
-#define CFG_TUH_DEVICE_MAX         (CFG_TUH_HUB ? 2 : 1)
+/* Max devices (hub can expose up to 4 ports) */
+#define CFG_TUH_DEVICE_MAX         (CFG_TUH_HUB ? 4 : 1)
 
 #define CFG_TUH_CDC_TX_BUFSIZE     65
 

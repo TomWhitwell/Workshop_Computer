@@ -44,10 +44,11 @@ Both pulse-in jacks act as transport-style triggers in grid mode:
 
 Pulse Out 1 and Pulse Out 2 follow output-enabled cut/gate activity as described in [Hardware in / out](#hardware-in-and-out) above.
 
-## 8x8 grids and Launchpad Mini MK3
+## Launchpad Mini MK3
 
-The compact 8x8 / Novation Launchpad Mini MK3 interface has its own layout and
-its own documentation: [Launchpad 8x8 guide](launchpad-8x8.md).
+The Novation Launchpad Mini MK3 has its own layout and its own documentation:
+[Launchpad 8x8 guide](launchpad-8x8.md). Everything on this page is about
+monome-style grids, including 8x8 ones.
 
 ## Track layout
 
@@ -101,14 +102,16 @@ layer different-length loops.
 ### Recall
 
 Recalls are **instant snapshots** of every track's state (current cut
-position, loop region, speed, reverse, input channel, volume, pan, filter)
-and the playing patterns. They have no timing: pressing a recall instantly
-places all tracks into the snapshot state.
+position, loop region, speed, reverse, volume, pan, filter, gate flags). They have no
+timing: pressing a recall instantly places all tracks into the snapshot
+state.
 
-On a 16-wide grid, the four recall keys are the second group of four LEDs in the top row. On 8×8 they live in the RECALLS page. Tap an empty slot to capture the current state immediately. Tap a saved recall to jump to it; it turns bright while active. Tapping the active recall returns to the state before the recall, so you can use recalls as momentary switches without losing progress. ALT + recall clears it.
+Recall are controlled by using the second group of 4 dim LEDs to the right of the pattern looper in the top row. Touch an empty recall slot to capture the current configuration as a recall. Recall a captured recall from any other grid state by touching the corresponding recall key. Note that when you are in a grid state that does not correspond to any recorded recall and you switch to a recall with the recall keys, pressing the same recall key will switch you back to your previous state without having to capture that state- so you can easily have momentary switches to recalls without losing progress.
 
 Recalls are themselves recorded into patterns, so you can build a pattern
 that triggers different recalls at different times.
+
+Overwriting a recall requires that you clear the old one by holding the delete key then pressing the recall key that you want to clear.
 
 ### Delete
 

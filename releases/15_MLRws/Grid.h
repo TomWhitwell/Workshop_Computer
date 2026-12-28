@@ -2,9 +2,9 @@
  * Grid.h — one grid interface for MLRws.
  *
  * Wraps the existing monome driver and the new Launchpad Mini MK3 backend
- * behind the small API main.cpp already uses.  Whichever device is present
- * wins: a monome grid keeps the 16-wide layout, a Launchpad gets the compact
- * 8x8 layout.
+ * behind the small API main.cpp already uses.  The monome driver is the
+ * default and every monome grid, 8x8 included, keeps its usual REC and CUT
+ * pages.  isLaunchpad() selects the separate Launchpad UI.
  */
 
 #ifndef MLR_GRID_H
@@ -35,6 +35,10 @@ public:
 		mono_.task();
 		if (lp_enabled_) lp_.task();
 	}
+
+	/** True only when a Launchpad (USB MIDI) is the active controller. An 8x8
+	 *  monome grid is never reported as a Launchpad. */
+	bool isLaunchpad() const { return active() == Active::Launchpad; }
 
 	bool ready() const { return mono_.ready() || (lp_enabled_ && lp_.ready()); }
 	bool connected() const { return mono_.connected() || (lp_enabled_ && lp_.connected()); }
@@ -261,13 +265,14 @@ public:
 	void markDirty() { submitFrame(); }
 
 private:
-	enum class Active { None, Monome, Launchpad };
+	enum class Active { Monome, Launchpad };
 
 	Active active() const
 	{
-		if (mono_.ready()) return Active::Monome;
-		if (lp_enabled_ && lp_.ready()) return Active::Launchpad;
-		return Active::None;
+		/* The monome driver is the default, so with no Launchpad attached
+		 * every call goes straight to it, ready or not. */
+		if (lp_enabled_ && lp_.ready() && !mono_.ready()) return Active::Launchpad;
+		return Active::Monome;
 	}
 
 	MonomeGrid mono_;

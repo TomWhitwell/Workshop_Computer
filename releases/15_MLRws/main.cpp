@@ -6,22 +6,23 @@
  * Row 7 is a master-volume gradient bar (right-to-left fill).
  *
  * Pages (selected via row 0):
- *   REC (col 0, 16-wide): per-track speed, reverse, volume, record arm
- *   TRACK (col 0, 8x8): selected track's arm/input/level/speed/pan/filter/play
+ *   REC (col 0): per-track speed, reverse, volume, record arm
+ *   TRACK (col 0, Launchpad): selected track's arm/input/level/speed/pan/filter/play
  *   CUT (col 1): playhead cutting, loop-a-section
- *   RECALLS (col 2, 8x8): recalls 1-4 and a live track overview
+ *   RECALLS (col 2, Launchpad): recalls 1-4 and a live track overview
  *
- * Row 0 layout (16-wide grid; 8x8 uses TRACK / CUT / RECALLS and drops
- * the top-row recall block):
- *   Col 0     = REC page (TRACK on 8x8)
+ * Row 0 layout (16-wide grid; 8x8 collapses Cols 4–7 → 3–6 and
+ * Col 14 → Col 7, and omits the recall block):
+ *   Col 0     = REC page (TRACK on a Launchpad)
  *   Col 1     = CUT page
- *   Col 2     = RECALLS page (8x8 only)
+ *   Col 2     = RECALLS page (Launchpad only)
  *   Cols 4–7  = Pattern 1–4 (8x8: cols 3–6)
  *   Cols 9–12 = Recall 1–4 (instant snapshot slots, 16-wide only)
  *   Col 14    = ALT modifier (8x8: col 7)
  *
- * The compact TRACK page edits one selected track at a time; the compact
- * The RECALLS page holds R1-R4 vertically, with a live six-track overview
+ * The Launchpad has its own UI, used only while launchpad_ui_ is set; 8x8
+ * monome grids keep the REC and CUT pages. Its TRACK page edits one selected
+ * track at a time. Its RECALLS page holds R1-R4 vertically, with a live six-track overview
  * to their right; patterns remain on the shared top row.
  *
  * Recording: hold col 0 (or col 1 on 16-wide, to select input
@@ -138,7 +139,7 @@ volatile uint32_t mlr_perf_cmd_ack = 0;
 /* ------------------------------------------------------------------ */
 #define PAGE_REC  0
 #define PAGE_CUT  1
-#define PAGE_RECALLS 2  /* compact grids only */
+#define PAGE_RECALLS 2  /* Launchpad only */
 
 enum class Mode {
 	HostMLR,          /* USB host, grid connected directly */
@@ -548,7 +549,7 @@ public:
 			grid.poll(GRID_POLL_MAX_EVENTS);
 			if (!mlr_flushing) {
 				process_delete_reset_hold();
-				if (!small_grid_ || play_page != PAGE_REC)
+				if (!launchpad_ui_ || play_page != PAGE_REC)
 					process_bottom_master_control();
 				process_side_master_control();
 				process_extra_rows();
@@ -746,7 +747,7 @@ public:
 				go_to_page(PAGE_CUT);
 				page_switched = true;
 			}
-			else if (small_grid_ && col == 2) {
+			else if (launchpad_ui_ && col == 2) {
 				go_to_page(PAGE_RECALLS);
 				page_switched = true;
 			}
@@ -757,13 +758,13 @@ public:
 		PERF_UI_SECTION_START(4);
 		if (run_ui_control && !mlr_flushing && !page_switched) {
 			if (grid.keyDown() && grid.lastY() >= 1 && grid.lastY() <= MLR_NUM_TRACKS &&
-			    (!small_grid_ || play_page == PAGE_CUT)) {
+			    (!launchpad_ui_ || play_page == PAGE_CUT)) {
 				last_touched_track_ = grid.lastY() - 1;  /* CV rotation/pan target */
 				/* Before this key's cut seeks, so the cut lands on the CV. */
 				service_cv_splice();
 				service_cv_pan();
 			}
-			if (small_grid_) {
+			if (launchpad_ui_) {
 				if (play_page == PAGE_REC) {
 					process_compact_track_page();
 				} else if (play_page == PAGE_RECALLS) {
@@ -815,7 +816,7 @@ public:
 					}
 				}
 			}
-			if (!new_live_gate && small_grid_ && play_page == PAGE_REC) {
+			if (!new_live_gate && launchpad_ui_ && play_page == PAGE_REC) {
 				int sel = compact_selected_track();
 				int cs = cut_col_start();
 				int ce = cut_col_end();
@@ -998,8 +999,8 @@ public:
 				pulse1_led_latch_ = false;
 				panel_vu_led_[5] = gate_high_ ? 4095u : 0u;
 
-				/* Compact TRACK input meter: selected track's record source. */
-				{
+				/* Launchpad TRACK input meter: selected track's record source. */
+				if (launchpad_ui_) {
 					int meter_track = compact_selected_track();
 					bool use_in2 = (mlr_tracks[meter_track].recorded_channel & 0x01u) != 0;
 					int16_t raw_in = use_in2 ? (int16_t)AudioIn2() : (int16_t)AudioIn1();
@@ -1022,6 +1023,15 @@ public:
 #else
 					bool detected_small_grid = (grid.cols() <= 8);
 #endif
+					bool detected_launchpad = grid.isLaunchpad();
+					if (launchpad_ui_ != detected_launchpad) {
+						launchpad_ui_ = detected_launchpad;
+						mlr_recall_full_state = detected_launchpad;
+						compact_reset_gestures();
+						if (play_page == PAGE_RECALLS)  /* Launchpad only */
+							play_page = PAGE_REC;
+						grid_redraw_phase_ = -1;
+					}
 					if (!grid_size_latched_ || small_grid_ != detected_small_grid) {
 						small_grid_ = detected_small_grid;
 						grid_size_latched_ = true;
@@ -1111,6 +1121,7 @@ private:
 	uint8_t    armed_mask_ = 0;                       /* bit t set iff play_col_armed[t] */
 	bool       gate_entered[MLR_NUM_TRACKS] = {}; /* true once hold crossed threshold */
 	bool       small_grid_ = false;  /* true when connected grid is 8x8 or smaller */
+	bool       launchpad_ui_ = false;  /* true only while a Launchpad is the active controller */
 	bool       grid_size_latched_ = false;  /* true once grid size has been detected */
 	/* Compact (8x8) TRACK page: one selected track drives every parameter row. */
 	int8_t     compact_track_ = 0;
@@ -1382,7 +1393,7 @@ private:
 		return false;
 	}
 
-	void draw_empty_track_keyboard_overlay()
+	void __in_flash("mlr_grid_pages") __attribute__((noinline)) draw_empty_track_keyboard_overlay()
 	{
 		uint64_t now64 = time_us_64();
 		uint32_t now32 = time_us_32();
@@ -3607,12 +3618,13 @@ private:
 	/* Compact (8x8) UI: selected-track TRACK page and RECALLS page   */
 	/* ================================================================ */
 
-	/* Page changes are the same for wide and compact grids. Leaving CUT
-	 * releases any gated CUT voices, exactly as the old REC button did. */
+	/* Going from CUT to REC releases any gated CUT voices. The Launchpad
+	 * also releases them when it leaves CUT for RECALLS, and releases the
+	 * selected track's scrub strip when it leaves TRACK. */
 	void go_to_page(int page)
 	{
-		bool leaving_cut = (play_page == PAGE_CUT);
-		bool leaving_track = (small_grid_ && play_page == PAGE_REC);
+		bool leaving_cut = (play_page == PAGE_CUT && page != PAGE_CUT);
+		bool leaving_track = (launchpad_ui_ && play_page == PAGE_REC && page != PAGE_REC);
 		play_page = page;
 		if (leaving_cut) {
 			/* Treat page navigation as releasing any held gated CUT voices,
@@ -3638,8 +3650,9 @@ private:
 			}
 			cut_loop_pending_[sel] = false;
 		}
-		if (small_grid_)
-			compact_reset_gestures();
+		if (!launchpad_ui_)
+			return;
+		compact_reset_gestures();
 		if (page == PAGE_CUT) {
 			pan_mode_track_ = -1;
 			lpf_hold_mask_ = 0;
@@ -3705,8 +3718,10 @@ private:
 			/* pressing active scene: undo to pre-recall state */
 			mlr_recall_undo_and_record();
 			note_settings_changed();
+		} else if (!mlr_recalls[r].has_data && !launchpad_ui_) {
+			mlr_recall_arm(r);
 		} else if (!mlr_recalls[r].has_data) {
-			/* one-tap capture of the current state; do not activate it */
+			/* Launchpad: one-tap capture of the current state; do not activate it */
 			mlr_recall_snapshot(r);
 			mlr_recall_active = -1;
 			mlr_scene_save_start();
@@ -4236,12 +4251,12 @@ private:
 		return GridColor::Grey;
 	}
 
-	void __not_in_flash("draw_page_nav") draw_page_nav()
+	void __in_flash("mlr_grid_pages") __attribute__((noinline)) draw_page_nav()
 	{
 		pat_blink_++;
 		int pcs = pat_col_start();
 		for (int p = 0; p < MLR_NUM_PATTERNS; p++) {
-			if (small_grid_)
+			if (launchpad_ui_)
 				grid.frameLedColorUnchecked(p + pcs, 0, pattern_led_color(p),
 					pattern_led_level(p));
 			else
@@ -4263,7 +4278,7 @@ private:
 		} else {
 			alt_bright = grid_render_delete_held_ ? 12 : 2;
 		}
-		if (small_grid_)
+		if (launchpad_ui_)
 			grid.frameLedColorUnchecked(ac, 0,
 				(grid_render_delete_held_ || delete_reset_flash_samples_remaining_ > 0)
 					? GridColor::Red : GridColor::Inactive,
@@ -4272,9 +4287,9 @@ private:
 			grid.frameLedUnchecked(ac, 0, alt_bright);
 	}
 
-	void __not_in_flash("draw_page_row0") draw_page_row0()
+	void __in_flash("mlr_grid_pages") __attribute__((noinline)) draw_page_row0()
 	{
-		if (small_grid_) {
+		if (launchpad_ui_) {
 			grid.frameLedColorUnchecked(0, 0, GridColor::Blue,
 				play_page == PAGE_REC ? 15 : 5);
 			grid.frameLedColorUnchecked(1, 0, GridColor::Green,
@@ -4290,7 +4305,7 @@ private:
 
 	/* Grid bottom row (row 7 when 6 tracks): master gradient bar.
 	 * Lowest level appears at the right, filling toward the left. */
-	void __not_in_flash("draw_bottom_vu_row") draw_bottom_vu_row()
+	void __in_flash("mlr_grid_pages") __attribute__((noinline)) draw_bottom_vu_row()
 	{
 		int row = MLR_NUM_TRACKS + 1;
 		if (row > 7) return;
@@ -4316,7 +4331,7 @@ private:
 	/* Right-hand Launchpad column: dedicated master fader on every page. */
 	void __not_in_flash("draw_side_master") draw_side_master()
 	{
-		if (!grid.ready()) return;
+		if (!launchpad_ui_ || !grid.ready()) return;
 		grid.sideClear();
 		uint32_t raw = (uint32_t)mlr_master_level_raw;
 		uint32_t segs = ((raw * 8u) + 4094u) / 4095u;  /* ceil */
@@ -4985,7 +5000,7 @@ private:
 			if (actively_rec) {
 				uint32_t progress = mlr_get_rec_progress() * (uint32_t)nc / MLR_MAX_SAMPLES;
 				if (progress > (uint32_t)nc) progress = (uint32_t)nc;
-				if (small_grid_) {
+				if (launchpad_ui_) {
 					for (uint32_t c = 0; c < progress; c++)
 						grid.frameLedColorUnchecked((int)c + cs, row, GridColor::Red, 12);
 					if (progress < (uint32_t)nc)
@@ -5008,7 +5023,7 @@ private:
 				int ds = cut_internal_to_grid(loop_s);
 				int de = cut_internal_to_grid(loop_e);
 				for (int c = ds; c <= de; c++) {
-					if (small_grid_)
+					if (launchpad_ui_)
 						grid.frameLedColorUnchecked(c, row, track_ui_color(t), 4);
 					else
 						grid.frameLedUnchecked(c, row, 4);
@@ -5024,7 +5039,7 @@ private:
 
 			int icol = mlr_get_column(t);  /* 0–15 internal */
 			int gcol = cut_internal_to_grid(icol);
-			if (small_grid_)
+			if (launchpad_ui_)
 				grid.frameLedColorUnchecked(gcol, row, track_ui_color(t), 15);
 			else
 				grid.frameLedUnchecked(gcol, row, 15);
@@ -5063,7 +5078,7 @@ private:
 		if (grid_redraw_flushing_)
 			update_grid_flushing();
 		else if (grid_redraw_page_ == PAGE_REC) {
-			if (small_grid_)
+			if (launchpad_ui_)
 				update_grid_page_track_slice(phase);
 			else
 				update_grid_page_rec_slice(phase);

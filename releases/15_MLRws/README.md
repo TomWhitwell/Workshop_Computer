@@ -16,21 +16,18 @@ If you do not have a monome grid, a **Novation Launchpad Mini MK3** plugged into
 
 ## What's new in 1.3.2
 
-- **Older scenes load safely again.** The scene loader now advances past the saved pattern/recall event count even when it is larger than the current 56-event capacity, so scenes saved by earlier firmware with longer patterns load their recalls, groups, gate modes, pan, filter and CV settings correctly. Long patterns are truncated to 56 events.
+- The scene loader now skips correctly past patterns or recalls longer than the current limit.
+- The Launchpad has its own interface, and is only detected as a Novation USB MIDI device. Monome-style grids of any size, including 8x8, work exactly as they did in 1.2.2.
 - The monome event queue is back to its original 128 entries.
-- The Launchpad Mini MK3 path is unchanged from 1.3.1.
 
 ## What's new in 1.3.1
 
 - **Fixes Launchpad Mini MK3 detection.** The Mini MK3 exposes both a DAW MIDI interface and a standard MIDI interface; the host driver now stops parsing at the start of the next interface instead of failing, and targets the standard MIDI port used by Programmer mode. The LED grid should now appear instead of the Launchpad's built-in Drums/Keys/User modes.
-- The firmware reserve and pattern-event limit were trimmed slightly to make room for the larger USB descriptor buffer.
 
 ## What's new in 1.3.0
 
 - **Novation Launchpad Mini MK3 support (USB host).** Plug a Launchpad Mini MK3 straight into the front USB-C port. MLRws detects it, puts it into Programmer mode, and drives it over USB MIDI. No norns or gridproxy in between.
-- The Launchpad uses the same compact **8x8** layout as an 8x8 grid: the top pad row holds REC/CUT/patterns/ALT, the middle six rows are the tracks, and the bottom row is master volume. The Launchpad's top row of round buttons mirrors the top pad row, and its right-hand column mirrors the volume row.
-- The 16-wide-only extras (recalls, pan edit, per-track input selection, filter keys and the tall-grid keyboard) are not available in the 8x8 layout. Pan and filter can still be set in the sample manager.
-- The front USB port now supports one device directly. **USB hubs are no longer supported** on that port; plug the grid or Launchpad straight in.
+- The Launchpad has its own **8x8** layout with TRACK, CUT and RECALLS pages. See the [Launchpad guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md).
 
 ## What's new in 1.2.2
 

@@ -18,6 +18,11 @@
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
 
+/* Core 1 only (USB host callbacks and LED sending), so these run from flash to
+ * save RAM. Never use it on anything core 0 calls, such as poll(): core 0 must
+ * not touch flash while core 1 is erasing or writing it. */
+#define LP_CORE1_FLASH __in_flash("launchpad") __attribute__((noinline))
+
 namespace {
 
 constexpr uint8_t kEventQueueMask = 31;
@@ -111,7 +116,7 @@ void LaunchpadGrid::reset_state()
 	config_pending_ = false;
 }
 
-void LaunchpadGrid::on_mount(uint8_t dev_addr, uint16_t tx_cables)
+void LP_CORE1_FLASH LaunchpadGrid::on_mount(uint8_t dev_addr, uint16_t tx_cables)
 {
 	if (dev_addr_ != 0) return;  /* one Launchpad at a time */
 
@@ -127,7 +132,7 @@ void LaunchpadGrid::on_mount(uint8_t dev_addr, uint16_t tx_cables)
 	__dmb();
 }
 
-void LaunchpadGrid::on_unmount(uint8_t dev_addr)
+void LP_CORE1_FLASH LaunchpadGrid::on_unmount(uint8_t dev_addr)
 {
 	if (dev_addr_ != dev_addr) return;
 
@@ -163,7 +168,7 @@ void LaunchpadGrid::push_event(uint8_t x, uint8_t y, uint8_t z)
 	ev_w_ = next;
 }
 
-void LaunchpadGrid::handle_note(uint8_t note, bool down)
+void LP_CORE1_FLASH LaunchpadGrid::handle_note(uint8_t note, bool down)
 {
 	if (note < 11 || note > 88) return;
 
@@ -175,7 +180,7 @@ void LaunchpadGrid::handle_note(uint8_t note, bool down)
 	push_event((uint8_t)(col - 1u), (uint8_t)(8u - row), down ? 1u : 0u);
 }
 
-void LaunchpadGrid::handle_cc(uint8_t cc, bool down)
+void LP_CORE1_FLASH LaunchpadGrid::handle_cc(uint8_t cc, bool down)
 {
 	/* Top row of round buttons: 91..98, left to right.  Mirror MLR row 0. */
 	if (cc >= 91 && cc <= 98) {
@@ -189,7 +194,7 @@ void LaunchpadGrid::handle_cc(uint8_t cc, bool down)
 	}
 }
 
-void LaunchpadGrid::on_rx()
+void LP_CORE1_FLASH LaunchpadGrid::on_rx()
 {
 	if (dev_addr_ == 0) return;
 
@@ -223,7 +228,7 @@ void LaunchpadGrid::on_rx()
 	}
 }
 
-bool LaunchpadGrid::send_sysex_cable(uint8_t cable, const uint8_t *data, uint16_t len)
+bool LP_CORE1_FLASH LaunchpadGrid::send_sysex_cable(uint8_t cable, const uint8_t *data, uint16_t len)
 {
 	if (dev_addr_ == 0) return false;
 
@@ -237,12 +242,12 @@ bool LaunchpadGrid::send_sysex_cable(uint8_t cable, const uint8_t *data, uint16_
 	return n == len;
 }
 
-bool LaunchpadGrid::send_sysex(const uint8_t *data, uint16_t len)
+bool LP_CORE1_FLASH LaunchpadGrid::send_sysex(const uint8_t *data, uint16_t len)
 {
 	return send_sysex_cable(tx_cable_, data, len);
 }
 
-bool LaunchpadGrid::send_config()
+bool LP_CORE1_FLASH LaunchpadGrid::send_config()
 {
 	/* Programmer mode: F0 00 20 29 02 0D 0E 01 F7. */
 	static const uint8_t kProgrammerMode[] = {
@@ -267,7 +272,7 @@ bool LaunchpadGrid::send_config()
 	return true;
 }
 
-bool LaunchpadGrid::send_frame_chunk()
+bool LP_CORE1_FLASH LaunchpadGrid::send_frame_chunk()
 {
 	if (dev_addr_ == 0 || !ready_) return false;
 
@@ -339,7 +344,7 @@ bool LaunchpadGrid::send_frame_chunk()
 	return !more;
 }
 
-void LaunchpadGrid::task()
+void LP_CORE1_FLASH LaunchpadGrid::task()
 {
 	if (!initialized_) return;
 
@@ -547,7 +552,7 @@ void LaunchpadGrid::sideLedColor(uint8_t x, GridColor color, uint8_t level)
 
 extern "C" {
 
-void tuh_midi_mount_cb(uint8_t dev_addr, uint8_t in_ep, uint8_t out_ep,
+void LP_CORE1_FLASH tuh_midi_mount_cb(uint8_t dev_addr, uint8_t in_ep, uint8_t out_ep,
                        uint8_t num_cables_rx, uint16_t num_cables_tx)
 {
 	(void)in_ep;
@@ -563,13 +568,13 @@ void tuh_midi_mount_cb(uint8_t dev_addr, uint8_t in_ep, uint8_t out_ep,
 	g_launchpad->on_mount(dev_addr, num_cables_tx);
 }
 
-void tuh_midi_umount_cb(uint8_t dev_addr, uint8_t instance)
+void LP_CORE1_FLASH tuh_midi_umount_cb(uint8_t dev_addr, uint8_t instance)
 {
 	(void)instance;
 	if (g_launchpad) g_launchpad->on_unmount(dev_addr);
 }
 
-void tuh_midi_rx_cb(uint8_t dev_addr, uint32_t num_packets)
+void LP_CORE1_FLASH tuh_midi_rx_cb(uint8_t dev_addr, uint32_t num_packets)
 {
 	(void)dev_addr;
 	(void)num_packets;
