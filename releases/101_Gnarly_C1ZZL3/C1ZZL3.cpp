@@ -1,3 +1,4 @@
+#define COMPUTERCARD_UNSCALED_KNOBS
 #include "ComputerCard.h"
 #include "C1ZZL3_LUT.h"
 #include "hardware/clocks.h"
@@ -130,7 +131,7 @@ public:
     {
         applyPendingMidiNote();
 
-        int32_t in1 = AudioIn1();
+        int32_t pitchInputMillivolts = AudioIn1Millivolts();
 
         int32_t cv1 = CVIn1();
         int32_t cv2 = CVIn2();
@@ -206,7 +207,7 @@ public:
             // -------------------------
             // PITCH (octave map with hardware-tested 1V/oct input scale)
             // -------------------------
-            int32_t freq = smoothPitch(pitchFrequency(currentPitchUnits(pitchControl, in1)));
+            int32_t freq = smoothPitch(pitchFrequency(currentPitchUnits(pitchControl, pitchInputMillivolts)));
 
             int32_t pd1 = clamp12(pdControl + (cv1 << 1));
             int32_t pd2 = clamp12(pd2Control + (cv1 << 1));
@@ -3200,7 +3201,7 @@ private:
         int32_t mainUnits =
             (clamp12(knob) * MainPitchOctaves * PitchUnitsPerOctave) / 4095;
         int32_t inputUnits =
-            (pitchInput * PitchUnitsPerOctave) / PitchInputCountsPerVolt;
+            (int32_t)(((int64_t)pitchInput * 268435) >> 16); // 4096 units per 1000 mV
 
         return mainUnits + inputUnits;
     }

@@ -16,6 +16,11 @@ envelopes. Choose sounds from four recipe banks, set oscillator 2's interval,
 and add ring modulation or noise/grit from the panel. The browser editor lets
 you draw envelopes and save named sounds on the card.
 
+Standard Gnarly and the 8mu firmware now use ComputerCard 0.4.0. Audio In 1
+pitch uses the Computer's input calibration when available, with an approximate
+default otherwise. The earlier knob scaling, preset formats and Web MIDI
+protocol are retained. The existing flash-save caution above still applies.
+
 Card 84 Cosmik C1ZZL3 is a simpler version of the phase-distortion synth engine.
 See the [Core/RAD comparison](../84_CosmikC1zzl3/README.md#core-and-rad-comparison)
 for those firmware choices.
