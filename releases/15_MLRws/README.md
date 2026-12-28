@@ -14,21 +14,13 @@ If you do not have a monome grid, a **Novation Launchpad** (Mini MK3, X, Pro MK3
 
 - USB Serial host-mode communication with a monome or DIY grid device via the monome mext [serial protocol](https://monome.org/docs/serialosc/serial.txt). You plug a grid right into the front of the computer. I'm hoping that the code for this problems can be leveraged to create more cards that have grid interfaces. [There is a detailed monome device protocol api doc here for those interested](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/grid-api.md)
 
-## What's new in 1.3.2
+## What's new in 1.2.3
 
-- The scene loader now skips correctly past patterns or recalls longer than the current limit.
-- **Launchpad X, Pro MK3 and MK2** are supported as well as the Mini MK3. These three follow Novation's documentation but have not been tried on real hardware yet, so please report how they behave.
-- The Launchpad has its own interface, used only when one of those Launchpads is connected. Other Novation devices are ignored. Monome-style grids of any size, including 8x8, work exactly as they did in 1.2.2.
-- The monome event queue is back to its original 128 entries.
+- **Novation Launchpad support.** Plug a Launchpad Mini MK3, X, Pro MK3 or MK2 straight into the front USB-C port and MLRws sets it up and drives it over USB MIDI. No norns or gridproxy in between. The X, Pro MK3 and MK2 follow Novation's documentation but have not been tried on real hardware yet, so please report how they behave.
+- Launchpads have their own colour **8x8** layout with TRACK, CUT and RECALLS pages. See the [Launchpad guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md).
+- Monome-style grids of any size, including 8x8, work exactly as they did in 1.2.2.
 
-## What's new in 1.3.1
-
-- **Fixes Launchpad Mini MK3 detection.** The Mini MK3 exposes both a DAW MIDI interface and a standard MIDI interface; the host driver now stops parsing at the start of the next interface instead of failing, and targets the standard MIDI port used by Programmer mode. The LED grid should now appear instead of the Launchpad's built-in Drums/Keys/User modes.
-
-## What's new in 1.3.0
-
-- **Novation Launchpad Mini MK3 support (USB host).** Plug a Launchpad Mini MK3 straight into the front USB-C port. MLRws detects it, puts it into Programmer mode, and drives it over USB MIDI. No norns or gridproxy in between.
-- The Launchpad has its own **8x8** layout with TRACK, CUT and RECALLS pages. See the [Launchpad guide](https://github.com/TomWhitwell/Workshop_Computer/blob/main/releases/15_MLRws/panels/launchpad-8x8.md).
+Thanks to **@jandevires71** for the Launchpad support.
 
 ## What's new in 1.2.2
 
