@@ -643,10 +643,13 @@ static inline void maybe_start_wrap_preview_xfade(mlr_track_t *tr, uint32_t wrap
 		PERF_ROT(xfade_skips);
 		return;
 	}
+	if (tr->pcm.w - tr->pcm.r < (uint32_t)ahead + source_span) return;  /* resume point not filled yet */
 
 	tr->seek_preview_count = MLR_SEEK_PREVIEW_SAMPLES;
 	tr->seek_xfade_pos = 0;
-	tr->seek_handoff_r = tr->pcm.r + needed;
+	/* Resume from the wrap itself, not an offset from pcm.r: at 1.5x/2x/4x the
+	 * fade can start a few samples early, and that error would add up every loop. */
+	tr->seek_handoff_r = tr->wrap_preview_ring_idx + source_span;
 	tr->seek_handoff_speed_accum = (uint16_t)((tr->speed_accum +
 		((uint32_t)MLR_SEEK_PREVIEW_SAMPLES * tr->speed_frac)) & 0xFFu);
 	if (tr->reverse) {
