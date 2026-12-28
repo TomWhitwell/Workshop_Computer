@@ -695,11 +695,13 @@ void monome_ws_rx_feed(const uint8_t *data, uint32_t len)
 			g_monome_ws.rx_len = 0;
 			g_monome_ws.rx_expected = 0;
 			legacy_rx_consume_byte(data[i]);
-		} else if (legacy_sniff_ready && data[i] == 0x01 && i + 1 < len &&
+		} else if (legacy_sniff_ready && g_monome_ws.rx_expected == 0 &&
+		           data[i] == 0x01 && i + 1 < len &&
 		           (data[i + 1] & 0x88) == 0) {
-			/* 40h key press: 0x01 then a packed x/y with both below 8. A mext id
-			 * reply (0x01 + ASCII) can't pass the x/y check, and mext grids have
-			 * answered discovery long before the sniff delay anyway. */
+			/* 40h key press: 0x01 then a packed x/y with both below 8. Only at a
+			 * message boundary (rx_expected == 0): 0x01 also turns up inside a
+			 * late mext capabilities reply (00 01 <count>) and as a series
+			 * payload (key x=0, y=1). */
 			g_monome_ws.rx_len = 0;
 			g_monome_ws.rx_expected = 0;
 			set_grid_identity(8, 8, MONOME_WS_PROTOCOL_40H);
