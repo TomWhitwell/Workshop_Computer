@@ -6,6 +6,10 @@ summary: Patch an audio output, grab the knobs and fire the siren. Main sets bas
   delay. Press Z Down for a short Wheel Up one-shot, use Pulse In 1 for a gated siren,
   or send Pulse In 2 reset plucks and fast triggers for rougher textures. A cable in
   Audio In 2 overrides the Main pitch knob.
+  Choose the original PT2399-style delay or the optional self-oscillating dub
+  delay, with smooth time sweeps, soft saturation and clearer repeats. In the
+  optional version, Pulse In 1 holds the siren open while a gate is high in
+  Z Middle, then releases when it falls. Both versions include full source code.
 Language: C++ (Pico SDK + ComputerCard)
 Creator: Adrian Vos
 Version: "0.1.0-beta"
@@ -25,6 +29,8 @@ tags:
 uf2:
   - path: UF2/DubWarning.uf2
     name: Dub Warning PT2399 Beta
+  - path: UF2/DubWarningSelfOscillation.uf2
+    name: Dub Warning — Optional Self-Oscillating Dub Delay
 
 panel:
   inputs:
@@ -46,7 +52,7 @@ panel:
       type: cv
     - id: PulseIn1
       name: Fire
-      description: Rising edge fires the normal gated siren envelope
+      description: Original version fires a fading burst on a rising edge; optional self-oscillating version holds the siren while the gate is high in Z Middle, then releases
       type: pulse
     - id: PulseIn2
       name: Reset Pluck
@@ -85,7 +91,7 @@ controls:
       description: Free-running siren
     middle:
       name: Gated
-      description: Triggered siren that fades after Pulse In 1
+      description: Original version fades after a Pulse In 1 trigger; optional self-oscillating version sustains while Pulse In 1 is high, then releases
     down:
       name: Wheel Up / Reset
       description: Move Down to fire the Wheel Up one-shot and reset phase
