@@ -77,6 +77,8 @@ contact:
 | `https://…` | External editor URL; no local copy. |
 | `none` | Hide the Web Editor button. |
 
+Only files inside that folder are published, so an `index.html` in the card's main folder never reaches the site. Validation warns when an editor would not appear, and reports an error when the settings would stop the site from building (a missing `web-entry` file, or an `http://` address).
+
 ## Discovery and linking
 
 | Field | Required | Type | Description |

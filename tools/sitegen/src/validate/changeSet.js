@@ -23,6 +23,7 @@ const RELEASE_STATE_RULES = new Set([
   'duplicate-info-file',
   'release-readme-recommended',
   'custom-panels',
+  'editor-not-published',
   'uf2-required',
   'pico-xosc64-recommended',
 ]);
