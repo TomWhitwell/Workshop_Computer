@@ -32,6 +32,13 @@ If you do not have a monome grid, a **Novation Launchpad Mini MK3** plugged into
 - The 16-wide-only extras (recalls, pan edit, per-track input selection, filter keys and the tall-grid keyboard) are not available in the 8x8 layout. Pan and filter can still be set in the sample manager.
 - The front USB port now supports one device directly. **USB hubs are no longer supported** on that port; plug the grid or Launchpad straight in.
 
+## What's new in 1.2.2
+
+- 40h grids (such as the 2007 40h kits) now work. They are identified on the first key press.
+- On grids without variable brightness (40h and series), the master volume row and the REC page mixer now light their full length instead of losing the quiet end.
+
+Thanks to **@jonnymarvellous** for both of these.
+
 ## What's new in 1.2.1
 
 - Tracks are stored at 24 kHz, which doubles the maximum time per track. The first time you boot 1.2.1, samples from earlier versions are converted automatically (the LEDs show progress). This is one-way, so don't go back to 1.1.x afterwards or your samples will play at the wrong speed.

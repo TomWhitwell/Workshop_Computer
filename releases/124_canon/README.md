@@ -230,3 +230,13 @@ added the live score.
 v0.19 stores its settings differently: the first time it starts, the card loads
 the 12 factory presets (calibration is kept). The mode is no longer chosen with
 Main at power-on — it's part of each preset.
+
+
+**CREDITS**
+
+**Firmware**
+The firmware for this card was written with Claude (Anthropic), using Claude Code and ChatGPT (OpenAI). The card's concept, musical design and behaviour, and its testing on hardware, are by James Saunders.
+
+**Hardware & framework**
+Music Thing Modular Workshop System Computer and the ComputerCard library — Tom Whitwell / Music Thing Modular; ComputerCard by Chris Johnson. The whole card is built on this. (MIT-licensed, header-only.)
+Raspberry Pi Pico SDK / RP2040 — Raspberry Pi Ltd.

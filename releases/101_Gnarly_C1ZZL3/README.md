@@ -1,5 +1,13 @@
 # C1ZZL3 Gnarly
 
+**Potential flash-save risk:** The firmware does not explicitly coordinate both
+processor cores during flash writes. A save may hang or fail, and an interrupted
+write could leave saved settings or multiple custom slots unreadable. This is a
+code-level concern, not a confirmed hardware failure. Back up valuable presets
+before testing saves and verify recall after restarting.
+
+Bug reports are welcome in the [Workshop Computer Discord thread](https://discord.com/channels/1210238368898879569/1530200097701494865).
+
 C1ZZL3 Gnarly is a dual-oscillator phase-distortion synth card for the Music
 Thing Modular Workshop Computer.
 

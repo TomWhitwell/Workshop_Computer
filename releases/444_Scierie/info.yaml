@@ -1,0 +1,120 @@
+draft: false
+Name: Scierie
+short-description: Four-voice polyphonic MIDI synthesizer for Workshop System Computer
+Language: C++ (Pico SDK + ComputerCard)
+Creator: ikkini
+Version: "1.0.0"
+Status: Released
+License: MIT
+date-created: 2026-12-24
+date-updated: 2026-12-24
+demo-link: https://youtu.be/4sPQpiW_2Kc
+
+contact:
+  social:
+    github: https://github.com/ikkini1
+
+tags:
+  - synthesizer
+  - polyphonic
+  - midi
+  - oscillator
+  - braids
+  - cv
+  - aftertouch
+
+summary: |
+  Scierie is a quite simple card, it turns the Workshop Computer into a polyphonic synthesizer. I kept the essential to get a direct and simple instrument. Just hook up a MIDI keyboard via USB and start playing lush sounds.
+
+  You can play polyphonically up to 4 voices of two Saw Waves based on Mutable Instrument Braids or a single voice with portamento. You get access to ADSR enveloppes and MIDI integration.
+
+panel:
+  inputs:
+    - id: AudioIn1
+      name: Audio In 1
+      description: Not used
+
+    - id: AudioIn2
+      name: Audio In 2
+      description: Not used
+
+    - id: CVIn1
+      name: Timbre CV
+      description: Controls the Timbre parameter (Osc 2 detune).
+      type: cv
+
+    - id: CVIn2
+      name: Tune CV
+      description: Controls the tuning of the oscillators.
+      type: cv
+
+    - id: PulseIn1
+      name: Pulse In 1
+      description: Not used.
+      type: pulse
+
+    - id: PulseIn2
+      name: Pulse In 2
+      description: Not used.
+      type: pulse
+
+  outputs:
+    - id: AudioOut1
+      name: Audio Out
+      description: Signal output.
+      type: audio
+
+    - id: AudioOut2
+      name: Audio Out 2
+      description: Not used.
+
+    - id: CVOut1
+      name: 1V/oct CV
+      description: 1V/oct translation of the latest MIDI note played on the MIDI keyboard.
+      type: cv
+
+    - id: CVOut2
+      name: Aftertouch
+      description: Translation into CV of the Channel Aftertouch of the MIDI keyboard; 0–5 V.
+      type: cv
+
+    - id: PulseOut1
+      name: Gate
+      description: Outputs 5V as long as at least one key is pressed
+      type: pulse
+
+    - id: PulseOut2
+      name: New Note Trigger
+      description: Trigger when a new note is pressed.
+      type: pulse
+
+controls:
+  switch:
+    up:
+      name: ADSR
+      description: Main controls Decay and Release time, X controls Attack time, and Y controls Sustain level.
+
+    middle:
+      name: Synth
+      description: Main controls Timbre, X controls portamento in Mono Mode (unused in Poly Mode) and Y controls Tuning.
+
+    down:
+      name: Poly/Mono
+      description: Each down press toggles between Poly and Mono mode. When Z is held down, Main controls attenuation of the CV IN 1 level and Y controls attenuation of the CV IN 2 level.
+
+  knobs:
+    - main:
+        name: Decay & Release / Timbre / CV1 attenuator
+        description: In ADSR mode, controls Decay and Release time. In synth mode, controls Timbre. Z held down, controls attenuation of CV IN 1.
+      x:
+        name: Attack / Portamento / unused
+        description: In ADSR mode, controls Attack time. In Mono mode, controls Portamento.
+      y:
+        name: Sustain / Tune / CV2 attenuator
+        description: In ADSR mode, controls Sustain level. In Synth mode, controls Tuning. Z held down, controls attenuation of CV IN 2.
+
+host:
+  usb:
+    - name: USB MIDI Hub
+      role: MIDI control
+      description: Receives USB MIDI Notes, velocity and gate, but also Pitch bend and Mod Wheel (mapped to Timbre), Channel aftertouch is mapped to CV Out 2.

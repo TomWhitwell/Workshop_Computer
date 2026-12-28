@@ -11,7 +11,7 @@ const FLAIRS_FILE = path.join(__dirname, 'flairs.yml');
 const DISCOVERY_FILE = path.join(__dirname, 'discovery.yml');
 const VALID_LAYOUTS = new Set(['grid', 'list', 'lead', 'video-lead', 'video-strip']);
 
-function slugify(value) {
+export function slugify(value) {
   return String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 

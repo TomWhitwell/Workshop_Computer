@@ -15,9 +15,10 @@
 const TRUSTED_ASSOCIATIONS = new Set(['CONTRIBUTOR', 'COLLABORATOR', 'MEMBER', 'OWNER']);
 
 // Warnings that do not block merging but should not be merged unseen: a new
-// near-duplicate tag/Language/Status spelling, or a card left without firmware.
-// They count only when the PR introduces them.
-const REVIEW_RULES = new Set(['similar-values', 'uf2-required']);
+// near-duplicate tag/Language/Status spelling, a card left without firmware,
+// or an edit that changes what the curated page shows. They count only when
+// the PR introduces them.
+const REVIEW_RULES = new Set(['similar-values', 'uf2-required', 'curated-content-changed']);
 
 // Card PRs beyond these sizes are unusual (the largest eligible ones so far:
 // 151 files, 10 MB added, a 3.3 MB file) and are often an accidentally

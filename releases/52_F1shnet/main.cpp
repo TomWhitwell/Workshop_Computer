@@ -43,6 +43,8 @@ public:
             previousDownPage_ = downPage;
         }
 
+        // Each page remembers its own settings. Wait for a physical knob to
+        // reach the stored value before letting it take control, avoiding jumps.
         if (!downPage && previousAltPage_ != altPage)
         {
             ArmPickup(mainPickup_, pageMain_[altPage ? 1 : 0], rawMainKnob);
@@ -100,6 +102,9 @@ public:
         UpdateEnvelope(absInput, params.envelopeSensitivity, params.envelopeRelease, clockEdge);
         UpdateSampleHold(params.sampleRate, clockEdge);
 
+        // The same envelope sweeps two independent filters in opposite
+        // directions. Keeping separate state prevents either channel's history
+        // from leaking into the other.
         int32_t upCutoff = EnvelopeCutoff(params.rangeBase, params.depth, false);
         int32_t downCutoff = EnvelopeCutoff(params.rangeBase, params.depth, true);
         if (shGesture)
@@ -241,6 +246,8 @@ private:
         params.resonance = 1800 - ((filterYKnob * 1500) >> 12) - (absAux >> 4);
         params.envelopeSensitivity = 256 + ((setupXKnob * 2816) >> 12) + (cv1 >> 2);
         params.envelopeRelease = kFixedEnvelopeReleaseShift;
+        // Squaring the reversed knob gives finer control over the short end of
+        // the sample-and-hold period; this value is a period in samples.
         int32_t slowAmount = 4095 - downMainKnob;
         int32_t curvedSlow = (slowAmount * slowAmount) >> 12;
         params.sampleRate = 960 + ((curvedSlow * 23040) >> 12);
@@ -312,6 +319,9 @@ private:
             shapedEnvelope = 4095 - shapedEnvelope;
         }
 
+        // Ratios use 4096 as unity (Q12). Multiplying the base cutoff by a
+        // ratio makes the sweep scale with the starting range rather than
+        // adding the same fixed amount at every setting.
         int32_t maxRatio = 4096 + ((depth * 12288) >> 12);
         int32_t ratio = 4096 + ((shapedEnvelope * (maxRatio - 4096)) >> 12);
         return (baseCutoff * ratio) >> 12;
@@ -325,6 +335,8 @@ private:
     void ApplySampleHoldPingPong(int32_t &left, int32_t &right)
     {
         int32_t active = left;
+        // Slew between pan targets rather than switching gain in one sample;
+        // the quiet side retains some signal instead of becoming fully silent.
         if (shPan_ < shPanTarget_)
         {
             shPan_ += kPingPongSlewStep;
@@ -378,6 +390,8 @@ private:
         int32_t driven = (absInput * sensitivityControl) >> 10;
         driven = Clamp(driven, 0, 4095);
 
+        // Attack follows rising level quickly; release decays more slowly to
+        // zero. The minimum fall of one avoids a fixed-point tail getting stuck.
         if (driven > envelope_)
         {
             envelope_ += (driven - envelope_) >> 3;
@@ -433,6 +447,10 @@ private:
 
     int32_t ProcessFilter(int32_t input, int32_t cutoff, int32_t resonance, int32_t &low, int32_t &band)
     {
+        // State-variable low-pass: subtract the low and damped band states,
+        // then integrate twice. Here the resonance parameter acts as damping:
+        // smaller values feed back less band energy and give a stronger peak.
+        // Bounds limit state growth under extreme modulation or input.
         int32_t notch = input - low - ((band * resonance) >> 12);
         band += (cutoff * notch) >> 12;
         band = Clamp(band, -32768, 32767);
