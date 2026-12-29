@@ -191,6 +191,8 @@ assignments:
     - wild
   "63_Nibble": []
   "64_voices_of_sid": []
+  "65_Plates":
+    - classic
   "66_stretchcore":
     - classic
     - wild
@@ -209,8 +211,7 @@ assignments:
   "77_PunkConfusion": []
   "78_Talker": []
   "79_Slag": []
-  "80_Blocks":
-    - new
+  "80_Blocks": []
   "81_West_Coast_LPG": []
   "82_Computer_Grids": []
   "83_Origami": []
@@ -234,14 +235,14 @@ assignments:
   "96_cathode":
     - magic
     - chris-pick
-    - toms-pick
   "97_alloy": []
   "98_duo_midi":
     - useful
   "99_toolbox": []
   "100_Robopera":
-    - new
     - toms-pick
+    - new
+    - classic
   "101_Gnarly_C1ZZL3": []
   "102_Nibble-KO": []
   "103_spectral": []
@@ -263,21 +264,27 @@ assignments:
     - start-here
   "113_Constancy": []
   "114_Workshop_Fetichist":
+    - toms-pick
+  "115_Temperance": []
+  "116_Abeyance":
     - new
     - toms-pick
-  "115_Temperance":
-    - new
   "118_JP8K": []
   "122_You_Spin_Me_Round": []
   "123_Dawn_Chorus":
     - classic
   "124_canon": []
   "125_Pedal_Lab": []
-  "126_Departures":
-    - new
+  "126_Departures": []
   "174_Skipping_Stones": []
   "197_CosmikM1N1D": []
   "202_ScaryLingo": []
+  "248_hocket":
+    - new
+  "258_Tyche":
+    - new
+  "260_trunk_line":
+    - new
   "303_acid": []
   "333_Spatial_Disorientation": []
   "355_RYK_Pitch-Vocoder": []
@@ -289,35 +296,31 @@ assignments:
   "404_BlackBox":
     - deep
   "433_sense_of_space": []
+  "444_Scierie":
+    - new
   "505_dot_dash":
     - wild
   "538_bootleg_radio":
     - magic
-  "561_Alien_Sitar":
-    - new
+  "561_Alien_Sitar": []
   "580_Vortex_Runner": []
   "608_TelexIO":
-    - new
     - deep
-  "610_Aiolos":
-    - new
+  "610_Aiolos": []
   "662_Workshop_Scope": []
   "666_ws_doom":
     - toms-pick
     - magic
   "669_Computer_Tracker":
     - new
-    - magic
-  "798_turings_palette":
-    - new
+  "798_turings_palette": []
   "799_mazerunner":
     - wild
   "800_graphic_osc": []
   "801_WaveSeq":
     - toms-pick
   "802_CVSeq": []
-  "803_8Heads":
-    - new
+  "803_8Heads": []
   "805_Fader_Footie":
     - wild
   "806_Weights": []
@@ -328,22 +331,9 @@ assignments:
   "877_RYK_Tape-Sampler":
     - magic
     - chris-pick
+  "894_DMG": []
   "907_8mu_eq": []
   "910_RYK_Pitched-Delay":
     - classic
   "999_Dub_Warning":
     - toms-pick
-  # Abeyance
-  116_Abeyance: []
-  # Plates
-  65_Plates: []
-  # DMG
-  894_DMG: []
-  # TRUNK LINE
-  260_trunk_line: []
-  # Tyche
-  258_Tyche: []
-  # Scierie
-  444_Scierie: []
-  # Hocket
-  248_hocket: []
