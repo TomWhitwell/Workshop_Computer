@@ -55,12 +55,12 @@ shelves:
     title: Essentials 
     layout: video-lead
     cards:
+      - 100_Robopera
       - 114_Workshop_Fetichist
       - 26_clockwork
       - 369_Asterisk
       - 22_sheep
       - 112_Equanimity
-      - 16_the_bells
 
   - id: new
     title: Recommended new releases
@@ -75,15 +75,14 @@ shelves:
       href: ?sort=created-desc
 
 
-
-  - id: dune-collection
-    title: The Dune collection
+  - id: vincent-collection
+    title: The Vincent collection
     layout: video-strip
     cards:
-      - 15_MLRws
-      - 41_blackbird
-      - 11_goldfish
-      - 04_BYO_Benjolin
+      - 45_bends
+      - 50_flux
+      - 51_grains
+      - 26_clockwork
 
 
 
@@ -101,15 +100,23 @@ shelves:
       href: ?sort=created-asc&tag=classic
 
 
-
-  - id: generative-sequencers
-    title: Generative sequencers
+  - id: samples-and-found-sound
+    title: Samples and found sound
     layout: video-lead
     cards:
-      - 36_GradualProcess
-      - 112_Equanimity
-      - 404_BlackBox
-      - 113_Constancy
+      - 66_stretchcore
+      - 67_Fragments
+      - 53_glitter
+      - 73_VSS
+
+#   - id: generative-sequencers
+#     title: Generative sequencers
+#     layout: video-lead
+#     cards:
+#       - 36_GradualProcess
+#       - 112_Equanimity
+#       - 404_BlackBox
+#       - 113_Constancy
 
 
 
@@ -152,15 +159,16 @@ shelves:
 
 
 
-  - id: vincent-collection
-    title: The Vincent collection
+
+
+  - id: dune-collection
+    title: The Dune collection
     layout: video-strip
     cards:
-      - 45_bends
-      - 50_flux
-      - 51_grains
-      - 26_clockwork
-
+      - 15_MLRws
+      - 41_blackbird
+      - 11_goldfish
+      - 04_BYO_Benjolin
 
 
 
@@ -184,14 +192,7 @@ shelves:
       - 538_bootleg_radio
       - 71_degenerator
 
-#   - id: samples-and-found-sound
-#     title: Samples and found sound
-#     layout: video-lead
-#     cards:
-#       - 66_stretchcore
-#       - 67_Fragments
-#       - 53_glitter
-#       - 73_VSS
+
 
 
 #   - id: feedback-laboratory
